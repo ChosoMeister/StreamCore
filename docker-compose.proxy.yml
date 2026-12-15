@@ -1,0 +1,19 @@
+services:
+  app:
+    build:
+      network: host
+      extra_hosts:
+        - "${STREAMCORE_BUILD_PROXY_HOST:?set the build proxy hostname}=${STREAMCORE_BUILD_PROXY_IP:?set the build proxy IPv4 address}"
+      args:
+        - HTTP_PROXY
+        - HTTPS_PROXY
+        - NO_PROXY
+        - http_proxy
+        - https_proxy
+        - no_proxy
+      secrets:
+        - proxy_ca
+
+secrets:
+  proxy_ca:
+    file: "${STREAMCORE_BUILD_PROXY_CA:?set the path to the build CA bundle}"

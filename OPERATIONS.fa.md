@@ -25,6 +25,25 @@
 
 ۶. از دیتابیس، پوشه رسانه و فایل‌های برند نسخه پشتیبان خارج از سرور بگیرید. بازیابی را در محیط جداگانه با همان مسیرهای نسبی امتحان کنید. مصرف دیسک، ترافیک خروجی، خطای پخش و هزینه پیامک را پایش کنید. برای مثال ۸۰ پخش هم‌زمان با میانگین ۴ مگابیت بر ثانیه حدود ۳۲۰ مگابیت بر ثانیه بدون سربار مصرف می‌کند. اندازه نهایی سرور به فایل‌های واقعی وابسته است.
 
+## ساخت ایمیج پشت پراکسی
+
+فرمان معمول ساخت ایمیج `docker compose -f docker-compose.prod.yml build app` است. اگر پراکسی HTTPS در BuildKit قابل حل نیست، فایل `docker-compose.proxy.yml` را هم بارگذاری کنید. این فایل نام و IP همان پراکسی را به محیط ساخت اضافه می‌کند و CA را فقط در مراحل نصب بسته‌ها mount می‌کند.
+
+در Codex Cloud، نمونهٔ زیر نام پراکسی را از `HTTPS_PROXY` می‌گیرد. فایل موقت ترکیب CA سیستمی و CA پراکسی را پس از ساخت پاک می‌کند.
+
+```bash
+build_ca=$(mktemp)
+trap 'rm -f "$build_ca"' EXIT
+cat /etc/ssl/certs/ca-certificates.crt "$CODEX_PROXY_CERT" > "$build_ca"
+export STREAMCORE_BUILD_PROXY_CA="$build_ca"
+export STREAMCORE_BUILD_PROXY_HOST=$(node -p 'new URL(process.env.HTTPS_PROXY).hostname')
+export STREAMCORE_BUILD_PROXY_IP=$(node -e 'require("node:dns").lookup(process.argv[1], {family:4}, (error, ip) => { if (error) process.exit(1); console.log(ip); })' "$STREAMCORE_BUILD_PROXY_HOST")
+export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" no_proxy="$NO_PROXY"
+docker compose -f docker-compose.prod.yml -f docker-compose.proxy.yml build app
+```
+
+برای راه‌اندازی ایمیج آماده، `docker compose -f docker-compose.prod.yml up -d --no-build --wait` را اجرا کنید. اگر فایل تنظیمات خارج از مسیر پروژه است، `STREAMCORE_ENV_FILE` را به مسیر مطلق آن تنظیم کنید و همان فایل را به `--env-file` هم بدهید. `MEDIA_ROOT` و `BRAND_ASSETS_ROOT` در تنظیمات Compose مسیرهای میزبان‌اند. برنامه داخل کانتینر از مسیرهای ثابت `/srv/streamcore/media` و `/srv/streamcore/assets` استفاده می‌کند.
+
 ## مراجع فنی
 
 - [OpenSSH SFTP](https://man.openbsd.org/sftp)
