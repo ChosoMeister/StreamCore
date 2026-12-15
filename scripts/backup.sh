@@ -35,6 +35,9 @@ if [[ -d "$MEDIA_ROOT" ]]; then
 fi
 
 echo "Generating SHA-256 manifest..."
-(cd "$BACKUP_DIR" && (sha256sum * 2>/dev/null || shasum -a 256 *) > SHA256SUMS)
+rm -f "$BACKUP_DIR/SHA256SUMS"
+TMP_SUMS="$(mktemp)"
+(cd "$BACKUP_DIR" && (sha256sum * 2>/dev/null || shasum -a 256 *) > "$TMP_SUMS")
+mv "$TMP_SUMS" "$BACKUP_DIR/SHA256SUMS"
 
 echo "Backup completed at: $BACKUP_DIR"

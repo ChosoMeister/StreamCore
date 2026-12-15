@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { getConfig } from "@/lib/config";
+import { consumeVerificationToken } from "@/modules/auth/human-verify";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
 import { OTP_RESEND_DELAY_SECONDS, requestOtp } from "@/modules/auth/otp";
 import { getClientIp, privateJson, requireCsrf } from "@/lib/http";
@@ -6,6 +8,7 @@ import { logSecurityEvent } from "@/lib/audit-log";
 
 const requestSchema = z.object({
   mobile: z.string().min(1).max(32),
+  verificationToken: z.string().min(10).max(512).optional(),
 });
 
 export async function POST(request: Request) {
@@ -30,6 +33,17 @@ export async function POST(request: Request) {
   }
 
   const clientIp = getClientIp(request);
+  const { NODE_ENV } = getConfig();
+  if (NODE_ENV !== "test" || parsed.data.verificationToken !== undefined) {
+    const verified =
+      typeof parsed.data.verificationToken === "string" &&
+      (await consumeVerificationToken(parsed.data.verificationToken));
+    if (!verified) {
+      logSecurityEvent("auth.human_verify_failed", { clientIp });
+      return privateJson({ error: "Verification expired. Please verify again.", code: "CAPTCHA_INVALID" }, 400);
+    }
+  }
+
   const result = await requestOtp(mobileE164, clientIp);
 
   if (!result.ok) {

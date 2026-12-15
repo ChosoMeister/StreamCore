@@ -3,8 +3,9 @@
 import { Brand } from "./ui/Brand";
 import { OrchidAnimatedMark } from "./ui/OrchidCurves";
 import { ArrowRight, Globe2, Smartphone, SunMoon } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { HumanVerifyWidget } from "@/components/HumanVerifyWidget";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { StatusMessage } from "@/components/ui/StatusMessage";
@@ -29,6 +30,11 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<LoginError | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  const [verifyResetKey, setVerifyResetKey] = useState(0);
+  const handleVerifyChange = useCallback((token: string | null) => {
+    setVerificationToken(token);
+  }, []);
   const firstField = useRef<HTMLInputElement>(null);
   const focusNextStep = useRef(false);
   const cooldownActive = cooldown > 0;
@@ -60,13 +66,15 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
       const res = await fetch("/api/auth/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile }),
+        body: JSON.stringify({ mobile, verificationToken }),
       });
       const data = await res.json().catch(() => null);
       const retryAfter = data?.retryAfterSec;
       if (typeof retryAfter === "number" && retryAfter > 0) setCooldown(retryAfter);
       if (!res.ok) {
-        if (res.status === 400) setError({ field: "mobile", message: t.mobileError });
+        setVerifyResetKey((k) => k + 1);
+        if (res.status === 400 && data?.code === "CAPTCHA_INVALID") setError({ message: t.captchaError });
+        else if (res.status === 400) setError({ field: "mobile", message: t.mobileError });
         else if (res.status === 429) setError({ message: retryAfter ? t.resendWait : t.rateLimited });
         else setError({ message: t.sendCodeError });
         return;
@@ -207,7 +215,15 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
                 error={fieldError("mobile")} onChange={(e) => setMobile(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={loading} className="w-full">
+            <HumanVerifyWidget
+              idleLabel={t.humanVerifyIdle}
+              solvingLabel={t.humanVerifySolving}
+              verifiedLabel={t.humanVerifyVerified}
+              errorLabel={t.humanVerifyError}
+              resetKey={verifyResetKey}
+              onVerify={handleVerifyChange}
+            />
+            <Button type="submit" disabled={loading || !verificationToken} className="w-full">
               {loading ? t.sending : t.sendCode} <ArrowRight aria-hidden="true" className="rtl:rotate-180" size={18} />
             </Button>
           </form>
@@ -221,7 +237,15 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
               error={fieldError("code")} onChange={(e) => setCode(e.target.value)}
               controlClassName="text-center text-lg tracking-widest"
             />
-            <Button type="submit" disabled={loading} className="w-full">
+            <HumanVerifyWidget
+              idleLabel={t.humanVerifyIdle}
+              solvingLabel={t.humanVerifySolving}
+              verifiedLabel={t.humanVerifyVerified}
+              errorLabel={t.humanVerifyError}
+              resetKey={verifyResetKey}
+              onVerify={handleVerifyChange}
+            />
+            <Button type="submit" disabled={loading || !verificationToken} className="w-full">
               {loading ? t.verifying : t.verifyCode}
             </Button>
             <Button variant="secondary" disabled={cooldownActive || loading} onClick={handleRequestOtp} className="w-full">
@@ -247,7 +271,15 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
               id="lastName" label={t.lastName} autoComplete="family-name" required
               value={lastName} onChange={(e) => setLastName(e.target.value)} error={fieldError("lastName")}
             />
-            <Button type="submit" disabled={loading} className="w-full">
+            <HumanVerifyWidget
+              idleLabel={t.humanVerifyIdle}
+              solvingLabel={t.humanVerifySolving}
+              verifiedLabel={t.humanVerifyVerified}
+              errorLabel={t.humanVerifyError}
+              resetKey={verifyResetKey}
+              onVerify={handleVerifyChange}
+            />
+            <Button type="submit" disabled={loading || !verificationToken} className="w-full">
               {loading ? t.savingProfile : t.saveProfile}
             </Button>
           </form>

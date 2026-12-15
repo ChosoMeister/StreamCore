@@ -171,7 +171,11 @@ export async function verifyOtp(mobileE164: string, rawCode: string): Promise<Ve
     return { ok: false, reason: "too_many_attempts" };
   }
 
-  if (!timingSafeEqualHex(challenge.codeHmac, candidateHmac)) {
+  const { OTP_HMAC_SECRET_PREV } = getConfig();
+  const prevHmac = OTP_HMAC_SECRET_PREV ? hashOtpCode(mobileE164, code, OTP_HMAC_SECRET_PREV) : null;
+  const matchesCurrent = timingSafeEqualHex(challenge.codeHmac, candidateHmac);
+  const matchesPrev = prevHmac ? timingSafeEqualHex(challenge.codeHmac, prevHmac) : false;
+  if (!matchesCurrent && !matchesPrev) {
     await db
       .update(otpChallenges)
       .set({ attempts: sql`${otpChallenges.attempts} + 1` })
