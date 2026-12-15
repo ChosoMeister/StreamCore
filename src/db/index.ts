@@ -15,6 +15,8 @@ export function getPool(): Pool {
       max: config.DB_POOL_MAX,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
+      statement_timeout: 15000,
+      lock_timeout: 5000,
     });
   }
   return processDb.streamCorePool;

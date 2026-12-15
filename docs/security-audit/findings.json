@@ -1,0 +1,29 @@
+{
+  "audit": {
+    "target": "StreamCore",
+    "branch": "main",
+    "commit": "451c5227125df4fc990b64ce13f8c6d644cf67cc",
+    "date": "2026-12-16",
+    "mode": "READ_ONLY_REAUDIT"
+  },
+  "summary": { "total": 17, "remediated": 14, "partial": 1, "open_repo": 2 },
+  "findings": [
+    { "id": "SC-SUP-001", "title": "CVEs in dependencies (next upgraded to 15.5.31, drizzle-orm to 0.45.4; 40 advisories remain)", "priority": "P0", "status": "PARTIAL" },
+    { "id": "SC-WEB-001", "title": "Missing HTTP Security Headers & Content Security Policy", "priority": "P1", "status": "REMEDIATED" },
+    { "id": "SC-WEB-002", "title": "Client-Spoofable X-Forwarded-For in getClientIp()", "priority": "P1", "status": "REMEDIATED" },
+    { "id": "SC-INF-001", "title": "Missing Nginx Rate/Connection Limiting & Body/Timeout Controls", "priority": "P1", "status": "REMEDIATED" },
+    { "id": "SC-DR-001", "title": "Unencrypted, Local-Only Backups Without Integrity Checks", "priority": "P1", "status": "REMEDIATED_IN_REPO_OPS_PENDING" },
+    { "id": "SC-LOG-001", "title": "Absence of Structured Security & Admin Audit Logging", "priority": "P1", "status": "REMEDIATED" },
+    { "id": "SC-WEB-003", "title": "Upload MIME-Type Validation Relies on Client Header Only", "priority": "P2", "status": "REMEDIATED" },
+    { "id": "SC-INF-002", "title": "Missing Container Capabilities Drop, no-new-privileges, and Resource Limits", "priority": "P2", "status": "REMEDIATED" },
+    { "id": "SC-DEF-001", "title": "Application Connects as PostgreSQL Database Owner/Superuser", "priority": "P2", "status": "REMEDIATED_IN_REPO_OPS_PENDING" },
+    { "id": "SC-DEF-002", "title": "Missing PostgreSQL statement_timeout & Admin Audit Trail", "priority": "P2", "status": "REMEDIATED" },
+    { "id": "SC-CI-001", "title": "Third-Party GitHub Actions Not Pinned to Commit SHAs", "priority": "P2", "status": "OPEN" },
+    { "id": "SC-CI-002", "title": "Missing Security Scanning Gates in CI", "priority": "P2", "status": "REMEDIATED" },
+    { "id": "SC-PRV-001", "title": "No Automated Retention / Purge Policy for PII Tables", "priority": "P2", "status": "REMEDIATED" },
+    { "id": "SC-IAM-001", "title": "Suspended Account Enumeration in /api/auth/verify", "priority": "P3", "status": "REMEDIATED" },
+    { "id": "SC-SUP-002", "title": "Unpinned Docker Base Image Tags", "priority": "P3", "status": "OPEN" },
+    { "id": "SC-INF-003", "title": "Missing Docker Healthcheck for app Service", "priority": "P3", "status": "REMEDIATED" },
+    { "id": "SC-SEC-001", "title": "No Key Versioning or Formal Rotation Runbook for Secrets", "priority": "P3", "status": "REMEDIATED" }
+  ]
+}

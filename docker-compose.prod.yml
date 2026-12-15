@@ -36,6 +36,22 @@ services:
       - "127.0.0.1:3000-3001:3000"
     deploy:
       replicas: 2
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     volumes:
       - ${MEDIA_ROOT:-/srv/streamcore/media}:/srv/streamcore/media:ro
       - ${BRAND_ASSETS_ROOT:-/srv/streamcore/assets}:/srv/streamcore/assets
