@@ -11,9 +11,9 @@
 :root,
 .light {
   color-scheme: light;
-  --bg: #ffffff;
+  --bg: #f8f8fa;
   --fg: #18181b;
-  --card: #f9fafb;
+  --card: #ffffff;
   --border: #e4e4e7;
   --accent: var(--brand-ink-light, #881337);
   --primary: var(--brand-color, #881337);
@@ -21,14 +21,14 @@
   --focus: #881337;
   --progress-track: #e4e4e7;
   --progress-fill: #881337;
-  --control-border: #7b7b85;
+  --control-border: #898994;
   --error-fg: #991b1b;
   --error-bg: #fef2f2;
   --error-border: #fca5a5;
   --success-fg: #065f46;
   --success-bg: #ecfdf5;
   --success-border: #6ee7b7;
-  --muted: #71717a;
+  --muted: #62626e;
 }
 
 .dark {
@@ -76,3 +76,102 @@ html[lang="en"] body {
     scroll-behavior: auto !important;
   }
 }
+
+button:enabled, select:enabled { cursor: pointer; }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in srgb, var(--accent) 15%, transparent);
+  outline-offset: 0;
+}
+
+.entry {
+  display: grid;
+  min-height: 100svh;
+  background: var(--card);
+  grid-template-columns: 48% 52%;
+  grid-template-rows: auto 1fr;
+  padding: 1.25rem;
+}
+.entry header { margin: 1.25rem 8%; }
+.entry header button { background: transparent; }
+.landscape {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  border-radius: 1.6rem;
+  background: #912741 url(/ridge.webp) center / cover;
+}
+.entry-form {
+  width: min(24rem, 84%);
+  margin: auto;
+  padding-block: 2rem clamp(2rem, 13vh, 9rem);
+}
+.entry-form input, .entry-form button {
+  min-height: 3.25rem;
+  font-size: 1rem;
+}
+.entry-form input { background: transparent; }
+@media (max-width: 800px) {
+  .entry {
+    grid-template-columns: 100%;
+    grid-template-rows: auto auto 1fr;
+    padding: 1.25rem;
+  }
+  .entry header { margin: 0 0 1.25rem; }
+  .landscape {
+    grid-area: 2 / 1;
+    height: clamp(7rem, 23svh, 14rem);
+    border-radius: 1.125rem;
+    background-position: center 46%;
+  }
+  .entry-form { width: min(100%, 26rem); margin-block: 0; padding-block: 2rem; }
+  .entry-form h1 { font-size: 1.55rem; }
+}
+
+.catalog-bar > div { grid-template-columns: minmax(0,1fr) minmax(14rem, 32%) 1fr; }
+.catalog-tools { justify-self: end; gap: .375rem; }
+.catalog-tools > * {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+}
+.catalog-tools button:hover { background: var(--bg); }
+.spotlight {
+  min-height: clamp(19rem, 30vw, 26rem);
+  background: #30132a url(/ridge.webp) center 44% / cover;
+  isolation: isolate;
+}
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #100817ef, #100817ad 48%, #10081710);
+}
+.spotlight:dir(rtl)::before { transform: scaleX(-1); }
+.cover-art {
+  background: linear-gradient(#25051555,#10071699), url(/ridge.webp) center / cover;
+}
+article:nth-child(3n+2) .cover-art { filter: hue-rotate(260deg); }
+article:nth-child(3n) .cover-art { filter: hue-rotate(170deg); }
+@media(max-width: 767px) {
+  .catalog-bar > div { grid-template-columns: minmax(0,1fr) auto; }
+  .catalog-tools { grid-area: 1 / 2; gap: 0; }
+  .catalog-search { grid-column: span 2; }
+  .spotlight::before { background: linear-gradient(#10081788, #100817ef); }
+}
+.dashboard section > :is(form, div):has(table, input, select) {
+  border-radius: 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.dashboard :is(input:not([type=checkbox]), select, textarea) { max-width: 100%; min-width: 0; }
+.dashboard :is(button, input:not([type=checkbox]), select) { min-height: 42px; border-radius: .625rem; }
+.dashboard button:enabled:hover { filter: brightness(.94); }
+.dashboard :is(td, th) { padding: .8rem; vertical-align: middle; }
+.dashboard th { white-space: nowrap; background: var(--bg); font-weight: 500; }
+.dashboard tbody tr:hover { background: var(--bg); }
+.dashboard table { min-width: max-content; }
+.dashboard td { max-width: 22rem; overflow-wrap: anywhere; }
+.dashboard .overflow-x-auto { border: 1px solid var(--border); border-radius: .75rem; }

@@ -1,5 +1,7 @@
 "use client";
 
+import { Brand } from "./ui/Brand";
+import { ArrowRight, Globe2, Smartphone } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +13,7 @@ type Step = "mobile" | "otp" | "profile";
 type FieldName = "mobile" | "code" | "username" | "firstName" | "lastName";
 type LoginError = { field?: FieldName; message: string };
 
-export function LoginForm({ locale }: { locale: Locale }) {
+export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandName?: string; logo?: string | null }) {
   const router = useRouter();
   const returnTo = useSearchParams()?.get("returnTo") || "/";
   const t = getMessages(locale);
@@ -150,28 +152,26 @@ export function LoginForm({ locale }: { locale: Locale }) {
   const otherLocale = locale === "fa" ? "en" : "fa";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--bg)] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm">
-        <div className="mb-5 flex justify-end">
-          <Button
-            variant="secondary"
-            lang={otherLocale}
-            onClick={() => {
-              document.cookie = `sc_locale=${otherLocale}; path=/; max-age=31536000; SameSite=Lax`;
-              setError(null);
-              router.refresh();
-            }}
-          >
-            {t.langToggle}
-          </Button>
-        </div>
-
-        <div className="mb-6 text-center">
-          <div aria-hidden="true" className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-[var(--primary)] text-xl font-bold text-[var(--primary-fg)]">
-            S
-          </div>
-          <h1 className="text-xl font-bold">{step === "profile" ? t.profileTitle : t.loginTitle}</h1>
-          <p className="mt-1 text-sm text-[var(--muted)]">
+    <main className="entry">
+      <header className="flex items-center justify-between gap-4">
+        <Brand name={brandName || t.appName} logo={logo} />
+        <Button
+          variant="secondary"
+          lang={otherLocale}
+          onClick={() => {
+            document.cookie = `sc_locale=${otherLocale}; path=/; max-age=31536000; SameSite=Lax`;
+            setError(null);
+            router.refresh();
+          }}
+        >
+          <Globe2 size={16} /> {t.langToggle}
+        </Button>
+      </header>
+      <div className="landscape" aria-hidden="true" />
+      <div className="entry-form">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold leading-snug">{step === "profile" ? t.profileTitle : t.loginTitle}</h1>
+          <p className="mt-3 text-[15px] leading-7 text-[var(--muted)]">
             {step === "mobile" && t.loginSubtitle}
             {step === "otp" && <>{t.otpSubtitle} <bdi dir="ltr">{mobile}</bdi></>}
             {step === "profile" && t.profileSubtitle}
@@ -181,20 +181,22 @@ export function LoginForm({ locale }: { locale: Locale }) {
         {error && !error.field && <StatusMessage tone="error" className="mb-4">{error.message}</StatusMessage>}
 
         {step === "mobile" && (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
-            <TextField
-              ref={firstField} id="mobile" label={t.mobileLabel} type="tel" dir="ltr"
-              autoComplete="tel" required value={mobile} placeholder={t.mobilePlaceholder}
-              error={fieldError("mobile")} onChange={(e) => setMobile(e.target.value)}
-            />
+          <form onSubmit={handleRequestOtp} className="space-y-5">
+            <div className="relative">
+              <Smartphone aria-hidden="true" className="pointer-events-none absolute top-[46px] left-4 text-[var(--muted)]" size={20} />
+              <TextField controlClassName="pl-12 tracking-wider" ref={firstField} id="mobile" label={t.mobileLabel} type="tel" dir="ltr"
+                autoComplete="tel" required value={mobile} placeholder={t.mobilePlaceholder}
+                error={fieldError("mobile")} onChange={(e) => setMobile(e.target.value)}
+              />
+            </div>
             <Button type="submit" disabled={loading} className="w-full">
-              {loading ? t.sending : t.sendCode}
+              {loading ? t.sending : t.sendCode} <ArrowRight aria-hidden="true" className="rtl:rotate-180" size={18} />
             </Button>
           </form>
         )}
 
         {step === "otp" && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
+          <form onSubmit={handleVerifyOtp} className="space-y-5">
             <TextField
               ref={firstField} id="code" label={t.codeLabel} type="text" inputMode="numeric" dir="ltr"
               autoComplete="one-time-code" required value={code} placeholder={t.codePlaceholder}
@@ -214,7 +216,7 @@ export function LoginForm({ locale }: { locale: Locale }) {
         )}
 
         {step === "profile" && (
-          <form onSubmit={handleSaveProfile} className="space-y-4">
+          <form onSubmit={handleSaveProfile} className="space-y-5">
             <TextField
               ref={firstField} id="username" label={t.username} dir="ltr" autoComplete="username"
               required value={username} onChange={(e) => setUsername(e.target.value)} error={fieldError("username")}

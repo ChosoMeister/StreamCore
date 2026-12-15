@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PictureInPicture2, SkipBack, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { getMessages, type Locale } from "@/lib/i18n";
 
@@ -194,7 +195,7 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
 
   return (
     <div className="space-y-3">
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
         <video
           ref={videoRef}
           key={item.id}
@@ -215,10 +216,10 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <div className="flex items-center gap-2">
-          <Button variant="secondary" disabled={!hasPrev} onClick={onPrev}>{t.previous}</Button>
-          <Button variant="secondary" disabled={!hasNext} onClick={onNext}>{t.next}</Button>
-        </div>
+        {(hasPrev || hasNext) && <div className="flex items-center gap-2">
+          <Button variant="secondary" disabled={!hasPrev} onClick={onPrev}><SkipBack className="rtl:rotate-180" size={16} />{t.previous}</Button>
+          <Button variant="secondary" disabled={!hasNext} onClick={onNext}>{t.next}<SkipForward className="rtl:rotate-180" size={16} /></Button>
+        </div>}
         <div className="flex items-center gap-2">
           <label htmlFor="speed-select" className="text-[var(--muted)]">
             {t.playbackSpeed}
@@ -231,7 +232,7 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
               setPlaybackRate(rate);
               if (videoRef.current) videoRef.current.playbackRate = rate;
             }}
-            className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1"
+            className="min-h-11 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 py-1"
           >
             <option value={0.75}>0.75x</option>
             <option value={1}>1x</option>
@@ -253,7 +254,7 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
                 }
               }}
             >
-              PiP
+              <PictureInPicture2 size={18} />
             </Button>
           )}
         </div>

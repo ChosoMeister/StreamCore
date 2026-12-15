@@ -3,10 +3,10 @@ import { LoginForm } from "@/components/LoginForm";
 import { getSiteAppearance } from "@/lib/site-appearance";
 
 export default async function LoginPage() {
-  const { locale } = await getSiteAppearance();
+  const { locale, brandName, logo } = await getSiteAppearance();
   return (
     <Suspense>
-      <LoginForm locale={locale} />
+      <LoginForm locale={locale} brandName={brandName} logo={logo} />
     </Suspense>
   );
 }

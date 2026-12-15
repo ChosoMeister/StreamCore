@@ -26,12 +26,12 @@ export function Field({
   const errorId = error ? `${id}-error` : undefined;
 
   return (
-    <div className={twMerge("min-w-0 space-y-1", className)}>
+    <div className={twMerge("min-w-0 space-y-2", className)}>
       <label htmlFor={id} className="block text-sm font-medium">{label}</label>
       {children({
         id,
         className: twMerge(
-          "min-h-11 w-full rounded-lg border border-[var(--control-border)] bg-[var(--bg)] px-3 py-2 text-sm placeholder:text-[var(--muted)] aria-invalid:border-[var(--error-fg)]",
+          "min-h-11 w-full rounded-xl border border-[var(--control-border)] bg-[var(--bg)] px-3 py-2 text-sm placeholder:text-[var(--muted)] aria-invalid:border-[var(--error-fg)]",
           controlClassName,
         ),
         "aria-invalid": error ? true : undefined,
