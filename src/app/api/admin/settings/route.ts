@@ -30,7 +30,7 @@ export async function GET() {
       accentColor: "#003b8e",
       logoKey: null,
       heroTitleId: null,
-      localeDefault: "fa",
+      localeDefault: "en",
     },
     health: {
       smsProvider: config.SMS_PROVIDER,

@@ -232,7 +232,7 @@ export const settings = pgTable("settings", {
   accentColor: text("accent_color").notNull().default("#003b8e"),
   logoKey: text("logo_key"),
   heroTitleId: uuid("hero_title_id").references(() => titles.id, { onDelete: "set null" }),
-  localeDefault: text("locale_default").notNull().default("fa"),
+  localeDefault: text("locale_default").notNull().default("en"),
 });
 
 // Aggregate presence per employee/day. Concurrent tabs share the same minute.

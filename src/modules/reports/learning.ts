@@ -28,11 +28,23 @@ type Episode = {
   duration: number; available: boolean;
 };
 type Activity = {
-  userId: string; itemId: string; covered: number; position: number;
+  userId: string; titleId: string; itemId: string | null; watched: number; completed: number; covered: number; position: number;
   active: number; count: number; first: Date | null; last: Date | null;
 };
 
-export async function learningReport(f: Filter) {
+// Share concurrent identical requests in this process, never retain completed reports.
+const pending = new Map<string, Promise<Awaited<ReturnType<typeof buildReport>>>>();
+
+export function learningReport(f: Filter) {
+  const key = JSON.stringify(f);
+  const running = pending.get(key);
+  if (running) return running;
+  const report = buildReport(f).finally(() => pending.delete(key));
+  pending.set(key, report);
+  return report;
+}
+
+async function buildReport(f: Filter) {
   const pool = getPool();
   const zone = getConfig().REPORT_TIMEZONE;
   const args = [f.userId ?? null, f.from ?? null, f.to ?? null, zone];
@@ -41,7 +53,7 @@ export async function learningReport(f: Filter) {
     SELECT $2::date::timestamp AT TIME ZONE $4 AS lo,
       ($3::date + 1)::timestamp AT TIME ZONE $4 AS hi
   )`;
-  const [catalog, { rows: episodes }, { rows: people }, { rows: activity }] = await Promise.all([
+  const [catalog, { rows: episodes }, { rows: candidates }] = await Promise.all([
     getDb().select({ id: titles.id, title: titles.title, accessMode: titles.accessMode,
       publishedAt: titles.publishedAt }).from(titles).orderBy(titles.title),
     pool.query<Episode>(`
@@ -68,38 +80,52 @@ export async function learningReport(f: Filter) {
         coalesce(v.days,0) days,v.latest "lastSeen"
       FROM users u LEFT JOIN logins l ON l.user_id=u.id LEFT JOIN visits v ON v.user_id=u.id
       WHERE u.role='user' AND ($1::uuid IS NULL OR u.id=$1) ORDER BY name,u.id`, args),
-    pool.query<Activity>(`
-      WITH ${bounds}, selected AS (
-        SELECT id FROM items WHERE published_at IS NOT NULL
-          AND ($5::uuid IS NULL OR title_id=$5) AND ($6::uuid IS NULL OR id=$6)
-      ), played AS (
-        SELECT user_id,item_id,sum(active_ms)::float8 active,count(*)::int n,
-          min(started_at) first,max(last_at) last
-        FROM plays JOIN selected ON selected.id=item_id CROSS JOIN bounds
-        WHERE active_ms>0 AND ($1::uuid IS NULL OR user_id=$1)
-          AND (lo IS NULL OR started_at>=lo) AND (hi IS NULL OR started_at<hi)
-        GROUP BY user_id,item_id
-      ), watched AS (
-        SELECT user_id,item_id,last_position_ms,
-          (SELECT sum(greatest(0,(r->>1)::bigint-(r->>0)::bigint))
-            FROM jsonb_array_elements(merged_ranges) r) covered
-        FROM progress JOIN selected ON selected.id=item_id
-        WHERE ($1::uuid IS NULL OR user_id=$1)
-      )
-      SELECT user_id "userId",item_id "itemId",coalesce(active,0) active,
-        coalesce(n,0) count,first,last,coalesce(covered,0)::float8 covered,
-        coalesce(last_position_ms,0) position
-      FROM played FULL JOIN watched USING(user_id,item_id)`, [...args, f.titleId ?? null, f.itemId ?? null]),
   ]);
 
-  const episodesById = new Map(episodes.map(e => [e.id, e]));
-  const watchedByTitle = new Map<string, Map<string, Activity>>();
+  // Resolve names and local phone formats before scanning playback history.
+  const query = normalizeDigits(f.q ?? "").toLowerCase();
+  const people = query ? candidates.filter(({ name, username, mobile }) =>
+    [name, username, mobile, mobile.replace(/^\+98/, "0")].some(s => normalizeDigits(s).toLowerCase().includes(query))
+  ) : candidates;
+  const userIds = f.userId || query ? people.map(p => p.id) : null;
+  // Overview returns one row per employee and title. Only drill-down needs item rows.
+  const { rows: activity } = await pool.query<Activity>(`
+    WITH ${bounds}, selected AS (
+      SELECT i.id, i.title_id, m.duration_ms
+      FROM items i JOIN media m ON m.id=i.media_id
+      WHERE i.published_at IS NOT NULL AND ($5::uuid IS NULL OR i.title_id=$5)
+        AND ($6::uuid IS NULL OR i.id=$6)
+    ), facts AS (
+      SELECT user_id, title_id, CASE WHEN $7 THEN item_id END item_key,
+        sum(active_ms) active, count(*) n, count(DISTINCT item_id) watched, 0 completed,
+        min(started_at) first, max(last_at) last, 0 AS covered, 0 AS position
+      FROM plays JOIN selected ON selected.id=item_id CROSS JOIN bounds
+      WHERE active_ms>0 AND ($1::uuid[] IS NULL OR user_id=ANY($1))
+        AND (lo IS NULL OR started_at>=lo) AND (hi IS NULL OR started_at<hi)
+      GROUP BY 1,2,3
+      UNION ALL
+      SELECT user_id, title_id, CASE WHEN $7 THEN item_id END, 0, 0, 0,
+        CASE WHEN round(100.0*unique_ms/nullif(duration_ms,0),2)>=90 THEN 1 ELSE 0 END,
+        NULL, NULL, unique_ms, last_position_ms
+      FROM progress JOIN selected ON selected.id=item_id
+      CROSS JOIN LATERAL (
+        SELECT least(duration_ms,coalesce(sum(greatest(0,(r->>1)::bigint-(r->>0)::bigint)),0)) unique_ms
+        FROM jsonb_array_elements(merged_ranges) r
+      ) ranges
+      WHERE ($1::uuid[] IS NULL OR user_id=ANY($1))
+    )
+    SELECT user_id "userId", title_id "titleId", item_key "itemId",
+      sum(active)::float8 active, sum(n)::int count, min(first) first, max(last) last,
+      sum(covered)::float8 covered, max(position) position,
+      sum(watched)::int watched, sum(completed)::int completed
+    FROM facts
+    GROUP BY 1,2,3`, [userIds, ...args.slice(1), f.titleId ?? null, f.itemId ?? null, Boolean(f.userId)]);
+
+  const summaries = new Map<string, Activity>();
+  const detailsByItem = new Map<string, Activity>();
   for (const a of activity) {
-    const episode = episodesById.get(a.itemId);
-    if (!episode) continue;
-    const key = a.userId + episode.titleId;
-    if (!watchedByTitle.has(key)) watchedByTitle.set(key, new Map());
-    watchedByTitle.get(key)!.set(a.itemId, a);
+    if (a.itemId) detailsByItem.set(a.itemId, a);
+    else summaries.set(a.userId + a.titleId, a);
   }
   const byTitle = new Map<string, Episode[]>();
   for (const e of episodes) {
@@ -110,10 +136,8 @@ export async function learningReport(f: Filter) {
   const selected = catalog.filter(t => (!f.titleId || t.id === f.titleId) && byTitle.has(t.id));
   const durations = new Map(Array.from(byTitle, ([id, videos]) =>
     [id, videos.reduce((sum, e) => sum + e.duration, 0)] as const));
-  const query = normalizeDigits(f.q ?? "").toLowerCase();
   const rows = people.flatMap(person => {
     const { id, name, username, mobile, logins, lastLogin, minutes, days, lastSeen } = person;
-    if (![name, username, mobile, mobile.replace(/^\+98/, "0")].some(s => normalizeDigits(s).toLowerCase().includes(query))) return [];
     let duration = 0, covered = 0, completed = 0, total = 0, itemsWatched = 0;
     let totalActiveMs = 0, playCount = 0, coursesWatched = 0, assigned = 0;
     let first: Date | null = null, last: Date | null = null;
@@ -124,33 +148,30 @@ export async function learningReport(f: Filter) {
       if (f.granted && !granted) continue;
       const videos = byTitle.get(title.id)!;
       const access = canAccessTitle(person, title, granted);
-      const watchedVideos = watchedByTitle.get(id + title.id);
-      if (!access && !granted && !watchedVideos) continue;
+      const summary = summaries.get(id + title.id);
+      if (!access && !granted && !summary && !(f.userId && videos.some(e => detailsByItem.has(e.id)))) continue;
       total += videos.length;
       duration += durations.get(title.id)!;
       if (granted) assigned++;
-      let watched = false;
-      // Only expand unplayed videos when rendering an individual employee.
-      const relevant = f.userId ? videos : Array.from(watchedVideos?.keys() ?? [], key => episodesById.get(key)!);
-      for (const e of relevant) {
-        const a = watchedVideos?.get(e.id);
-        const unique = Math.min(e.duration, a?.covered ?? 0);
+      const facts = summary ? [summary] : f.userId ? videos.flatMap(e => detailsByItem.get(e.id) ?? []) : [];
+      if (facts.some(a => a.watched)) coursesWatched++;
+      for (const a of facts) {
+        covered += a.covered;
+        completed += a.completed;
+        itemsWatched += a.watched;
+        totalActiveMs += a.active;
+        playCount += a.count;
+        if (a.first && (!first || a.first < first)) first = a.first;
+        if (a.last && (!last || a.last > last)) last = a.last;
+      }
+      if (!f.userId) continue;
+      for (const e of videos) {
+        const a = detailsByItem.get(e.id);
+        const unique = a?.covered ?? 0;
         const pct = computeCoveragePercent(unique, e.duration);
-
-        covered += unique;
-        if (pct >= 90) completed++;
-        if (a?.count) {
-          watched = true;
-          itemsWatched++;
-          totalActiveMs += a.active;
-          playCount += a.count;
-          if (a.first && (!first || a.first < first)) first = a.first;
-          if (a.last && (!last || a.last > last)) last = a.last;
-        }
-        if (f.userId) details.push({ ...e, title: title.title, granted, access, pct, unique,
+        details.push({ ...e, title: title.title, granted, access, pct, unique,
           active: a?.active ?? 0, count: a?.count ?? 0, position: a?.position ?? 0, last: a?.last ?? null });
       }
-      if (watched) coursesWatched++;
     }
     if (!total && (f.titleId || f.itemId || f.granted)) return [];
     const pct = computeCoveragePercent(covered, duration);

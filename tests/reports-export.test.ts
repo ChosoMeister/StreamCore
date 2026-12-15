@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { filters, learningReport } from "@/modules/reports/learning";
+import { hashSessionToken } from "@/modules/auth/session-token";
 import { recordPresence } from "@/modules/reports/presence";
 import ExcelJS from "exceljs";
 import { setupTestEnv, resetTestDatabase } from "./helpers/test-env";
@@ -97,7 +98,7 @@ describe("Increment 5: Reports & XLSX Export", () => {
     await db.insert(plays).values([start, start, new Date(+start + 1000)].map(startedAt => ({
       ...ids, activeMs: 60000, startedAt, lastAt: startedAt,
     })));
-    await db.insert(sessions).values({ userId: u.id, createdAt: start, expiresAt: new Date(), tokenHash: "abc" });
+    await db.insert(sessions).values({ userId: u.id, createdAt: start, expiresAt: new Date(Date.now() + 60000), tokenHash: hashSessionToken("abc") });
     const filter = { titleId: course.id, from: "2026-02-10", to: "2026-02-10" };
     const report = await learningReport(filter);
     expect(report.rows).toHaveLength(2);
@@ -105,7 +106,12 @@ describe("Increment 5: Reports & XLSX Export", () => {
       lifetimeCoveragePct: 22.5, completed: 1, total: 2, playCount: 2, totalActiveMs: 120000, logins: 1,
     });
     expect((await learningReport({ ...filter, status: "waiting" })).rows[0].userId).toBe(waiting.id);
-    await Promise.all([recordPresence(u.id), recordPresence(u.id)]);
+    expect(await recordPresence("invalid")).toBe(false);
+    expect(await Promise.all([recordPresence("abc"), recordPresence("abc")])).toEqual([true, true]);
+    await db.update(sessions).set({ revokedAt: new Date() });
+    expect(await recordPresence("abc")).toBe(false);
+    const search = await learningReport({ ...filter, q: "۰۹۱۲۰۰۰۰۰۰۱" });
+    expect(search.rows).toMatchObject([{ userId: u.id, lifetimeCoveragePct: 22.5, playCount: 2 }]);
     const { rows } = await learningReport({ titleId: course.id, ...ids });
     expect(rows[0]).toMatchObject({ minutes: 1, days: 1, status: "complete", playCount: 3 });
     expect(rows[0].details[0].pct).toBe(90);

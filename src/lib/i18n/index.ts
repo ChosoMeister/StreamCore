@@ -148,5 +148,5 @@ export const messages = {
 } as const;
 
 export function getMessages(locale: Locale) {
-  return messages[locale] ?? messages.fa;
+  return messages[locale] ?? messages.en;
 }

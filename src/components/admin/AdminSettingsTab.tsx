@@ -11,7 +11,7 @@ export function AdminSettingsTab() {
   const router = useRouter();
   const [brandName, setBrandName] = useState("StreamCore");
   const [accentColor, setAccentColor] = useState(DEFAULT_BRAND_COLOR);
-  const [localeDefault, setLocaleDefault] = useState<"fa" | "en">("fa");
+  const [localeDefault, setLocaleDefault] = useState<"fa" | "en">("en");
   const [health, setHealth] = useState<{ smsProvider: string; smsConfigured: boolean; storageHealthy: boolean } | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "error" | "success" } | null>(null);
   const [ready, setReady] = useState(false);
