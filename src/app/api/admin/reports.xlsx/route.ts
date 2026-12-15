@@ -1,26 +1,15 @@
+import { privateJson, requireAdmin } from "@/lib/http";
+import { filters, learningReport } from "@/modules/reports/learning";
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/http";
-import { buildReportsWorkbook, generateReportRows } from "@/modules/reports/export";
+import { buildReportsWorkbook } from "@/modules/reports/export";
 
 export async function GET(request: Request) {
   const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
-
-  const url = new URL(request.url);
-  const titleId = url.searchParams.get("titleId") || undefined;
-  const userId = url.searchParams.get("userId") || undefined;
-  const fromStr = url.searchParams.get("from");
-  const toStr = url.searchParams.get("to");
-
-  const rows = await generateReportRows({
-    titleId,
-    userId,
-    from: fromStr ? new Date(fromStr) : undefined,
-    to: toStr ? new Date(toStr) : undefined,
-  });
-
-  const buffer = await buildReportsWorkbook(rows);
-
+  const parsed = filters.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!parsed.success) return privateJson({ error: "Invalid filters" }, 400);
+  const report = await learningReport(parsed.data);
+  const buffer = await buildReportsWorkbook(report.rows);
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,
     headers: {

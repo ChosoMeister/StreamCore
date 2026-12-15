@@ -15,6 +15,13 @@
       "when": 1797364753867,
       "tag": "0001_melted_champions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797368854331,
+      "tag": "0002_presence",
+      "breakpoints": true
     }
   ]
 }
