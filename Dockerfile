@@ -11,6 +11,14 @@ RUN --mount=type=secret,id=proxy_ca \
     export NODE_USE_ENV_PROXY=1; \
     corepack enable && corepack install --global pnpm@10.34.9 && pnpm install --frozen-lockfile
 
+FROM deps AS reports
+RUN chmod 644 package.json
+COPY --chown=node:node src ./src
+COPY --chown=node:node tsconfig.json ./
+COPY --chown=node:node scripts/report-worker.ts ./scripts/report-worker.ts
+USER node
+CMD ["node_modules/.bin/tsx","scripts/report-worker.ts"]
+
 FROM deps AS builder
 COPY . .
 RUN mkdir -p public && pnpm build
