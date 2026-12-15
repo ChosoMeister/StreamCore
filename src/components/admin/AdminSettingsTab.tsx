@@ -77,7 +77,7 @@ export function AdminSettingsTab() {
         <TextField label="رنگ اصلی" type="color" value={accentColor} onChange={(e) => setAccentColor(e.target.value)} />
         <Field label="زبان پیش‌فرض">
           {(control) => (
-            <select {...control} value={localeDefault} onChange={(e) => setLocaleDefault(e.target.value === "en" ? "en" : "fa")}>
+            <select {...control} className={`${control.className} h-11 bg-[var(--bg)]`} value={localeDefault} onChange={(e) => setLocaleDefault(e.target.value === "en" ? "en" : "fa")}>
               <option value="fa">فارسی (RTL)</option>
               <option value="en">English (LTR)</option>
             </select>

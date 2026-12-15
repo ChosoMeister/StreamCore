@@ -257,6 +257,7 @@ article:nth-child(3n) .cover-art {
 }
 .dashboard :is(input:not([type=checkbox]), select, textarea) { max-width: 100%; min-width: 0; }
 .dashboard :is(button, input:not([type=checkbox]), select) { min-height: 42px; border-radius: .625rem; }
+.dashboard select { height: 44px; background-color: var(--bg); }
 .dashboard button:enabled:hover { filter: brightness(.94); }
 .dashboard :is(td, th) { padding: .8rem; vertical-align: middle; }
 .dashboard th { white-space: nowrap; background: var(--bg); font-weight: 500; }
