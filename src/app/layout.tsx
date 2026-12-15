@@ -4,8 +4,9 @@ import { getSiteAppearance } from "@/lib/site-appearance";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "StreamCore",
-  description: "Private Video & Course Platform",
+  title: "Orchid Pharmed | سامانه ویدیوی ارکید فارمد",
+  description: "پلتفرم خصوصی آموزش و ویدیوی ارکید فارمد",
+  icons: { icon: "/orchid-logo.svg" },
   robots: { index: false, follow: false },
 };
 

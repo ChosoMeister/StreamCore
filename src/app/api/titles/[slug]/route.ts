@@ -68,6 +68,7 @@ export async function GET(
       id: r.item.id,
       chapterId: r.item.chapterId,
       label: r.item.label,
+      description: r.item.description,
       sort: r.item.sort,
       durationMs,
       available: r.media.status === "available",

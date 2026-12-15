@@ -25,9 +25,9 @@ export async function GET() {
   return privateJson({
     settings: row ?? {
       id: 1,
-      brandName: "StreamCore",
+      brandName: "Orchid Pharmed",
       theme: "light",
-      accentColor: "#881337",
+      accentColor: "#003b8e",
       logoKey: null,
       heroTitleId: null,
       localeDefault: "fa",

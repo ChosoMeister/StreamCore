@@ -146,6 +146,7 @@ export const items = pgTable(
       .unique()
       .references(() => media.id, { onDelete: "restrict" }),
     label: text("label").notNull(),
+    description: text("description").notNull().default(""),
     sort: integer("sort").notNull().default(0),
     publishedAt: timestamp("published_at", { withTimezone: true }),
   },
@@ -226,9 +227,9 @@ export const progress = pgTable(
 
 export const settings = pgTable("settings", {
   id: integer("id").primaryKey().default(1),
-  brandName: text("brand_name").notNull().default("StreamCore"),
+  brandName: text("brand_name").notNull().default("Orchid Pharmed"),
   theme: text("theme").notNull().default("light"),
-  accentColor: text("accent_color").notNull().default("#881337"),
+  accentColor: text("accent_color").notNull().default("#003b8e"),
   logoKey: text("logo_key"),
   heroTitleId: uuid("hero_title_id").references(() => titles.id, { onDelete: "set null" }),
   localeDefault: text("locale_default").notNull().default("fa"),

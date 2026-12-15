@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Brand } from "./ui/Brand";
+import { OrchidAmbientHalo } from "./ui/OrchidCurves";
 import { formatDuration } from "@/lib/duration";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -157,17 +158,17 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
                   href={item.kind === "course" ? `/course/${item.slug}` : `/watch/${item.slug}`}
                   className="group rounded-xl flex flex-col"
                 >
-                  <div className="relative rounded-xl aspect-video flex items-center justify-center overflow-hidden">
+                  <div className="relative rounded-2xl aspect-video flex items-center justify-center overflow-hidden ring-1 ring-black/5 dark:ring-white/10 shadow-sm group-hover:shadow-md transition duration-300">
                     {item.coverKey ? (
                       <img
                         src={`/api/assets/${item.coverKey}`}
                         alt=""
-                        loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                        loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition duration-500 ease-out"
                       />
                     ) : (
                       <div className="cover-art flex h-full w-full flex-col items-center justify-center gap-2 text-white">
-                        {item.kind === "course" ? <BookOpen className="h-7 w-7" /> : <Film className="h-7 w-7" />}
-                        <span className="text-xs">{item.kind === "course" ? t.course : t.single}</span>
+                        {item.kind === "course" ? <BookOpen className="h-7 w-7 opacity-90" /> : <Film className="h-7 w-7 opacity-90" />}
+                        <span className="text-xs opacity-80">{item.kind === "course" ? t.course : t.single}</span>
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center pointer-events-none">
@@ -185,7 +186,7 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
                     <h3 dir="auto" className="font-bold text-base line-clamp-2 group-hover:text-[var(--accent)]">
                       {item.title}
                     </h3>
-                    <div className="flex items-center gap-3 text-xs text-[var(--muted)]">
+                    <div className="flex items-center gap-3 text-xs text-[var(--muted)] tabular-nums">
                       {item.kind === "course" && <span>{countFormat.format(item.itemCount)} {t.episodes}</span>}
                       {duration && (
                         <span className="flex items-center gap-1">
@@ -234,8 +235,9 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
   } else if (data && !hasAnyContent) catalogAnnouncement = t.emptyCatalog;
 
   return (
-    <div className="min-h-screen bg-[var(--bg)]">
-      <header className="catalog-bar sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--card)]">
+    <div className="relative min-h-screen bg-[var(--bg)]">
+      <OrchidAmbientHalo />
+      <header className="catalog-bar sticky top-0 z-40 border-b border-[var(--border)]">
         <div className="mx-auto grid max-w-7xl items-center gap-3 px-4 py-3 md:px-6">
           <Brand logo={brand?.logoKey} name={brand?.brandName ?? t.appName} />
           <div className="relative catalog-search">

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { titles, items } from "@/db/schema";
+import { titles, items, media } from "@/db/schema";
 import { privateJson, requireAdmin, requireCsrf } from "@/lib/http";
 
 const createTitleSchema = z.object({
@@ -95,4 +95,31 @@ export async function PATCH(request: Request) {
 
   const [updated] = await db.update(titles).set(updateValues).where(eq(titles.id, existing.id)).returning();
   return privateJson({ title: updated });
+}
+
+export async function DELETE(request: Request) {
+  const csrfError = requireCsrf(request);
+  if (csrfError) return csrfError;
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+
+  const url = new URL(request.url);
+  const id = url.searchParams.get("id");
+  if (!id) return privateJson({ error: "Missing id" }, 400);
+
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    const titleItems = await tx
+      .select({ mediaId: items.mediaId })
+      .from(items)
+      .where(eq(items.titleId, id));
+    const mediaIds = titleItems.map((r) => r.mediaId);
+
+    await tx.delete(titles).where(eq(titles.id, id));
+    if (mediaIds.length > 0) {
+      await tx.delete(media).where(inArray(media.id, mediaIds));
+    }
+  });
+
+  return privateJson({ ok: true });
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { Brand } from "./ui/Brand";
-import { ArrowRight, Globe2, Smartphone } from "lucide-react";
+import { OrchidAnimatedMark } from "./ui/OrchidCurves";
+import { ArrowRight, Globe2, Smartphone, SunMoon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -155,19 +156,36 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
     <main className="entry">
       <header className="flex items-center justify-between gap-4">
         <Brand name={brandName || t.appName} logo={logo} />
-        <Button
-          variant="secondary"
-          lang={otherLocale}
-          onClick={() => {
-            document.cookie = `sc_locale=${otherLocale}; path=/; max-age=31536000; SameSite=Lax`;
-            setError(null);
-            router.refresh();
-          }}
-        >
-          <Globe2 size={16} /> {t.langToggle}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="icon"
+            aria-label={t.themeToggle}
+            onClick={() => {
+              const isDark = document.documentElement.classList.toggle("dark");
+              document.cookie = `sc_theme=${isDark ? "dark" : "light"}; path=/; max-age=31536000; SameSite=Lax`;
+            }}
+          >
+            <SunMoon size={18} />
+          </Button>
+          <Button
+            variant="secondary"
+            lang={otherLocale}
+            onClick={() => {
+              document.cookie = `sc_locale=${otherLocale}; path=/; max-age=31536000; SameSite=Lax`;
+              setError(null);
+              router.refresh();
+            }}
+          >
+            <Globe2 size={16} /> {t.langToggle}
+          </Button>
+        </div>
       </header>
-      <div className="landscape" aria-hidden="true" />
+      <div className="landscape flex flex-col items-center justify-center p-8 text-white/90" aria-hidden="true">
+        <OrchidAnimatedMark />
+        <span className="mt-4 text-sm font-medium tracking-widest uppercase opacity-80">
+          Orchid Pharmed
+        </span>
+      </div>
       <div className="entry-form">
         <div className="mb-8">
           <h1 className="text-3xl font-bold leading-snug">{step === "profile" ? t.profileTitle : t.loginTitle}</h1>

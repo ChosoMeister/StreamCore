@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { VideoPlayer, type PlayerItem } from "@/components/VideoPlayer";
+import { OrchidAmbientHalo } from "@/components/ui/OrchidCurves";
 
 interface Chapter {
   id: string;
@@ -29,6 +30,7 @@ interface TitleDetail {
   items: Array<
     PlayerItem & {
       chapterId: string | null;
+      description?: string;
       coveragePct: number;
       completed: boolean;
     }
@@ -150,7 +152,8 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
   ].filter(Boolean).join(" · ");
 
   return (
-    <main className="mx-auto max-w-[1440px] min-h-screen p-4 md:p-8">
+    <main className="relative mx-auto max-w-[1440px] min-h-screen p-4 md:p-8">
+      <OrchidAmbientHalo />
       <header className="mb-6 border-b border-[var(--border)] pb-4 flex flex-wrap items-center justify-between gap-3">
         <Link href="/" className="flex items-center gap-2 text-sm font-medium text-[var(--accent)] hover:underline">
           <ArrowLeft size={18} className="rtl:rotate-180" /> {t.home}
@@ -192,6 +195,11 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
                 {currentItem.label}
               </p>
             )}
+            {currentItem?.description && (
+              <div dir="auto" className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm leading-relaxed whitespace-pre-line">
+                {currentItem.description}
+              </div>
+            )}
             {data.title.description && (
               <p dir="auto" className="mt-3 text-sm leading-relaxed">
                 {data.title.description}
@@ -228,7 +236,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => toggleChapter(ch.id)}
-                    className="w-full justify-between border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
+                    className="w-full justify-between text-start border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
                   >
                     <span dir="auto" className="line-clamp-2">{ch.title}</span>
                     {isOpen

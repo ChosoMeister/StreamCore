@@ -8,6 +8,13 @@
       "when": 1797332692103,
       "tag": "0000_flimsy_golden_guardian",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797364753867,
+      "tag": "0001_melted_champions",
+      "breakpoints": true
     }
   ]
 }

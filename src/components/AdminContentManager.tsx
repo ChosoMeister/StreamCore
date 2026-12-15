@@ -9,8 +9,17 @@ interface AdminTitle {
   slug: string;
   kind: "course" | "single";
   title: string;
+  description: string;
+  coverKey: string | null;
   accessMode: "all" | "admin_approved" | "selected";
   publishedAt: string | null;
+}
+
+interface AdminItem {
+  id: string;
+  label: string;
+  description: string;
+  sort: number;
 }
 
 interface ScannedEntry {
@@ -35,6 +44,11 @@ export function AdminContentManager() {
   const [scanTitleId, setScanTitleId] = useState<string | undefined>(undefined);
   const [scanEntries, setScanEntries] = useState<ScannedEntry[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const [editingTitle, setEditingTitle] = useState<AdminTitle | null>(null);
+  const [editDesc, setEditDesc] = useState("");
+  const [editItems, setEditItems] = useState<AdminItem[]>([]);
+  const [itemFilter, setItemFilter] = useState("");
 
   async function loadTitles() {
     const res = await fetch("/api/admin/titles");
@@ -157,6 +171,97 @@ export function AdminContentManager() {
     await loadTitles();
   }
 
+  async function openEdit(t: AdminTitle) {
+    setEditingTitle(t);
+    setEditDesc(t.description || "");
+    const res = await fetch(`/api/admin/items?titleId=${t.id}`);
+    if (res.ok) {
+      const data = await res.json();
+      setEditItems(data.items || []);
+    } else {
+      setEditItems([]);
+    }
+  }
+
+  async function handleSaveTitleDetails(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTitle) return;
+    setErrorMsg("");
+    setStatusMsg("");
+    const res = await fetch("/api/admin/titles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editingTitle.id, description: editDesc }),
+    });
+    if (!res.ok) {
+      setErrorMsg("خطا در ذخیره توضیحات دوره");
+      return;
+    }
+    setStatusMsg("توضیحات دوره ذخیره شد.");
+    await loadTitles();
+  }
+
+  async function handleUploadCover(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !editingTitle) return;
+    setErrorMsg("");
+    setStatusMsg("");
+    const fd = new FormData();
+    fd.append("file", file);
+    const upRes = await fetch("/api/admin/assets", { method: "POST", body: fd });
+    const upData = await upRes.json();
+    if (!upRes.ok) {
+      setErrorMsg(upData.error || "خطا در آپلود تصویر");
+      return;
+    }
+    const patchRes = await fetch("/api/admin/titles", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editingTitle.id, coverKey: upData.key }),
+    });
+    if (patchRes.ok) {
+      setEditingTitle({ ...editingTitle, coverKey: upData.key });
+      setStatusMsg("بنر/کاور دوره با موفقیت ذخیره شد.");
+      await loadTitles();
+    }
+  }
+
+  async function handleSaveItemDescription(item: AdminItem) {
+    setErrorMsg("");
+    setStatusMsg("");
+    const res = await fetch("/api/admin/items", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, description: item.description }),
+    });
+    if (!res.ok) {
+      setErrorMsg("خطا در ذخیره توضیحات قسمت");
+      return;
+    }
+    setStatusMsg(`توضیحات «${item.label}» ذخیره شد.`);
+  }
+
+  async function handleDeleteTitle(t: AdminTitle) {
+    if (!window.confirm(`آیا از حذف «${t.title}» مطمئن هستید؟ (فایل‌های روی دیسک دست‌نخورده می‌مانند)`)) {
+      return;
+    }
+    setErrorMsg("");
+    setStatusMsg("");
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/titles?id=${t.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setErrorMsg("خطا در حذف دوره");
+        return;
+      }
+      if (editingTitle?.id === t.id) setEditingTitle(null);
+      setStatusMsg(`«${t.title}» حذف شد.`);
+      await loadTitles();
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const categoryBadge: Record<ScannedEntry["category"], string> = {
     new: "جدید",
     unchanged: "بدون تغییر",
@@ -265,10 +370,26 @@ export function AdminContentManager() {
                     <button
                       type="button"
                       disabled={loading}
+                      onClick={() => openEdit(t)}
+                      className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--bg)]"
+                    >
+                      ویرایش / کاور
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
                       onClick={() => handleTogglePublish(t)}
                       className="rounded-md bg-[var(--primary)] text-[var(--primary-fg)] px-2.5 py-1 text-xs"
                     >
                       {t.publishedAt ? "لغو انتشار" : "انتشار"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleDeleteTitle(t)}
+                      className="rounded-md border border-red-400/50 text-red-500 px-2.5 py-1 text-xs hover:bg-red-500/10"
+                    >
+                      حذف
                     </button>
                   </td>
                 </tr>
@@ -277,6 +398,107 @@ export function AdminContentManager() {
           </table>
         </div>
       </div>
+
+      {/* پنل ویرایش کاور، توضیحات دوره و اپیزودها */}
+      {editingTitle && (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 md:p-6 space-y-6">
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-4">
+            <div>
+              <h2 dir="auto" className="font-bold text-base">ویرایش: {editingTitle.title}</h2>
+              <p className="text-xs text-[var(--muted)] mt-0.5">تنظیم تصویر بنر، توضیحات دوره و توضیحات هر قسمت</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditingTitle(null)}
+              className="rounded-lg border border-[var(--border)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg)]"
+            >
+              بستن
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <div className="space-y-3">
+              <span className="block text-xs font-medium">تصویر بنر / کاور (PNG, JPEG, WebP - حداکثر ۵ مگابایت)</span>
+              <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--bg)] p-6 text-center cursor-pointer hover:border-[var(--primary)] transition">
+                <span className="text-sm font-medium text-[var(--primary)]">انتخاب تصویر بنر / کاور</span>
+                <span className="text-xs text-[var(--muted)]">برای آپلود کلیک کنید</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadCover}
+                  className="sr-only"
+                />
+              </label>
+              {editingTitle.coverKey && (
+                <img
+                  src={`/api/assets/${editingTitle.coverKey}`}
+                  alt={editingTitle.title}
+                  className="h-36 w-full max-w-xs rounded-xl object-cover border border-[var(--border)]"
+                />
+              )}
+            </div>
+
+            <form onSubmit={handleSaveTitleDetails} className="space-y-3">
+              <label className="block text-xs font-medium">توضیحات دوره</label>
+              <textarea
+                rows={5}
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder="توضیحات دوره را اینجا بنویسید..."
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-sm"
+              />
+              <button
+                type="submit"
+                className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-xs font-medium"
+              >
+                ذخیره توضیحات دوره
+              </button>
+            </form>
+          </div>
+
+          {editItems.length > 0 && (
+            <div className="space-y-4 border-t border-[var(--border)] pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-sm">توضیحات قسمت‌ها ({editItems.length})</h3>
+                <input
+                  type="search"
+                  value={itemFilter}
+                  onChange={(e) => setItemFilter(e.target.value)}
+                  placeholder="جست‌وجو در قسمت‌ها..."
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs w-56"
+                />
+              </div>
+              <div className="space-y-3 max-h-96 overflow-y-auto pe-1">
+                {editItems
+                  .filter((it) => !itemFilter.trim() || it.label.toLowerCase().includes(itemFilter.trim().toLowerCase()))
+                  .map((it) => (
+                    <div key={it.id} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5">
+                      <div dir="auto" className="text-xs font-semibold">{it.label}</div>
+                      <textarea
+                        rows={2}
+                        value={it.description}
+                        onChange={(e) =>
+                          setEditItems((prev) =>
+                            prev.map((row) => (row.id === it.id ? { ...row, description: e.target.value } : row))
+                          )
+                        }
+                        placeholder="توضیحات این قسمت (زیر ویدیو نمایش داده می‌شود)..."
+                        className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveItemDescription(it)}
+                        className="rounded-lg border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-medium hover:border-[var(--primary)]"
+                      >
+                        ذخیره توضیح قسمت
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* پیش‌نمایش اسکن */}
       {scanEntries.length > 0 && (
