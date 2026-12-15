@@ -34,7 +34,9 @@ export async function GET() {
     },
     health: {
       smsProvider: config.SMS_PROVIDER,
-      smsConfigured: config.SMS_PROVIDER === "fake" || Boolean(config.KAVENEGAR_API_KEY && config.KAVENEGAR_TEMPLATE),
+      smsConfigured:
+        config.SMS_PROVIDER === "fake" ||
+        Boolean(config.KAVENEGAR_API_KEY && (config.KAVENEGAR_TEMPLATE || config.KAVENEGAR_SENDER_NUMBER)),
       storageHealthy,
     },
   });
