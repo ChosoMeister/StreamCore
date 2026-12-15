@@ -22,7 +22,7 @@ export const getSiteAppearance = cache(async () => {
 
   const locale: Locale = preferredLocale === "en" || preferredLocale === "fa"
     ? preferredLocale
-    : stored?.localeDefault === "en" ? "en" : "fa";
+    : stored?.localeDefault === "fa" ? "fa" : "en";
 
   return {
     locale,

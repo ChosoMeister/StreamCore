@@ -90,18 +90,23 @@ export function AdminReportsTab() {
     if (invalid) return;
     const controller = new AbortController();
     setError(false);
-    fetch("/api/admin/reports?" + key, { signal: controller.signal })
-      .then(async res => {
-        if (!res.ok) throw new Error();
-        const report = await res.json();
-        if (!controller.signal.aborted) {
-          setData(report);
-          setLoaded(key);
-        }
-      })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
-    return () => controller.abort();
-  }, [key, invalid, attempt]);
+    const timer = window.setTimeout(() => {
+      fetch("/api/admin/reports?" + key, { signal: controller.signal })
+        .then(async res => {
+          if (!res.ok) throw new Error();
+          const report = await res.json();
+          if (!controller.signal.aborted) {
+            setData(report);
+            setLoaded(key);
+          }
+        })
+        .catch(() => { if (!controller.signal.aborted) setError(true); });
+    }, key && !person ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [key, invalid, attempt, person]);
 
   const dates = new Intl.DateTimeFormat("fa", { dateStyle: "short", timeStyle: "short", timeZone: data?.zone });
   const date = (d: Date | null) => d ? dates.format(new Date(d)) : "—";
