@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatDuration } from "@/lib/duration";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { getMessages, type Locale } from "@/lib/i18n";
@@ -94,7 +95,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
       <main className="min-h-screen p-6 flex flex-col items-center justify-center gap-4">
         <StatusMessage tone="error">{t.titleUnavailable}</StatusMessage>
         <Link href="/" className="text-[var(--accent)] underline">
-          {t.home}
+          <ArrowLeft size={18} className="rtl:rotate-180" /> {t.home}
         </Link>
       </main>
     );
@@ -141,25 +142,20 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
     });
   }
 
-  const totalMinutes = Math.round(
-    data.items.reduce((acc, i) => acc + i.durationMs, 0) / 60000
-  );
+  const duration = formatDuration(data.items.reduce((sum, item) => sum + item.durationMs, 0), locale);
+  const details = [
+    data.title.kind === "course" && `${numbers.format(data.items.length)} ${t.episodes}`,
+    duration,
+    data.title.kind === "single" && `${t.watchProgress} ${percentages.format(data.courseCoveragePct / 100)}`,
+  ].filter(Boolean).join(" · ");
 
   return (
-    <main className="min-h-screen bg-[var(--bg)] p-4 md:p-6">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/" className="text-sm font-medium text-[var(--accent)] hover:underline">
-          {t.home}
+    <main className="mx-auto max-w-[1440px] min-h-screen p-4 md:p-8">
+      <header className="mb-6 border-b border-[var(--border)] pb-4 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/" className="flex items-center gap-2 text-sm font-medium text-[var(--accent)] hover:underline">
+          <ArrowLeft size={18} className="rtl:rotate-180" /> {t.home}
         </Link>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-[var(--muted)]">
-            {numbers.format(data.items.length)} {t.episodes} · {new Intl.NumberFormat(locale, { style: "unit", unit: "minute" }).format(totalMinutes)}
-          </span>
-          {data.title.kind === "single" && (
-            <span className="text-[var(--muted)]">
-              {t.watchProgress} {percentages.format(data.courseCoveragePct / 100)}
-            </span>
-          )}
           <Button
             variant="secondary"
             onClick={toggleFavorite}
@@ -174,8 +170,8 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
       </header>
       {favoriteFailed && <StatusMessage tone="error" className="mb-4">{t.favoriteError}</StatusMessage>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-4">
+      <div className={data.title.kind === "course" ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]" : "mx-auto max-w-5xl"}>
+        <div className="min-w-0 space-y-6">
           {currentItem ? (
             <VideoPlayer
               item={currentItem}
@@ -189,8 +185,9 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
             <StatusMessage>{t.noEpisodes}</StatusMessage>
           )}
           <div>
-            <h1 dir="auto" className="text-xl font-bold">{data.title.title}</h1>
-            {currentItem && (
+            <h1 dir="auto" className="text-2xl font-bold">{data.title.title}</h1>
+            <p className="mt-2 text-sm text-[var(--muted)]">{details}</p>
+            {currentItem && currentItem.label !== data.title.title && (
               <p dir="auto" className="text-sm text-[var(--muted)] mt-1">
                 {currentItem.label}
               </p>
@@ -204,8 +201,8 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
         </div>
 
         {data.title.kind === "course" && (
-          <aside aria-labelledby="episode-list-heading" className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 max-h-[80vh] overflow-y-auto">
-            <div className="space-y-1.5">
+          <aside aria-labelledby="episode-list-heading" className="lg:sticky lg:top-6 self-start min-w-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 lg:max-h-[85vh] overflow-y-auto">
+            <div className="space-y-3 border-b border-[var(--border)] pb-5">
               <div className="flex items-center justify-between">
                 <h2 id="episode-list-heading" className="font-bold text-base">{t.chaptersAndEpisodes}</h2>
                 <span aria-hidden="true" className="text-xs text-[var(--muted)]">{percentages.format(data.courseCoveragePct / 100)}</span>
@@ -233,7 +230,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
                     onClick={() => toggleChapter(ch.id)}
                     className="w-full justify-between border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
                   >
-                    <span dir="auto" className="truncate">{ch.title}</span>
+                    <span dir="auto" className="line-clamp-2">{ch.title}</span>
                     {isOpen
                       ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
                       : <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
@@ -252,7 +249,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
                           onClick={() => selectEpisode(ep)}
                           className={`w-full justify-between px-3 text-start ${isActive ? "" : "border-transparent bg-transparent hover:bg-[var(--bg)]"}`}
                         >
-                          <span dir="auto" className="truncate">{ep.label}</span>
+                          <span dir="auto" className="line-clamp-2">{ep.label}</span>
                           <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums">
                             {secs > 0 && <bdi dir="ltr">{mm}:{ss}</bdi>}
                             {ep.completed && <><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t.completed}</span></>}

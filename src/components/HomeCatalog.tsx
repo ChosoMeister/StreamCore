@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Brand } from "./ui/Brand";
+import { formatDuration } from "@/lib/duration";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Play, Search, SunMoon, Languages, Shield, LogOut, Film, BookOpen, Heart, Clock } from "lucide-react";
@@ -59,7 +61,6 @@ function updateFavorite(data: CatalogData, titleId: string, favorited: boolean):
 export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Locale }) {
   const router = useRouter();
   const t = getMessages(locale);
-  const minutesFormat = new Intl.NumberFormat(locale, { style: "unit", unit: "minute" });
   const countFormat = new Intl.NumberFormat(locale);
   const [result, setResult] = useState<CatalogResult | null>(null);
   const [brand, setBrand] = useState<CatalogData["brand"]>();
@@ -146,25 +147,25 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
     if (!list || list.length === 0) return null;
     return (
       <section className="space-y-3">
-        <h2 className="text-lg font-bold tracking-tight">{heading}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <h2 className="text-xl font-bold">{heading}</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-5 gap-y-7">
           {list.map((item) => {
-            const mins = Math.round(item.totalDurationMs / 60000);
+            const duration = formatDuration(item.totalDurationMs, locale);
             return (
               <article key={item.id} className="relative">
                 <Link
                   href={item.kind === "course" ? `/course/${item.slug}` : `/watch/${item.slug}`}
-                  className="group rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden hover:border-[var(--accent)] hover:shadow-md transition flex flex-col"
+                  className="group rounded-xl flex flex-col"
                 >
-                  <div className="relative aspect-video bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center overflow-hidden">
+                  <div className="relative rounded-xl aspect-video flex items-center justify-center overflow-hidden">
                     {item.coverKey ? (
                       <img
                         src={`/api/assets/${item.coverKey}`}
                         alt=""
-                        className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                        loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
                       />
                     ) : (
-                      <div className="flex flex-col items-center gap-1.5 text-[var(--muted)]">
+                      <div className="cover-art flex h-full w-full flex-col items-center justify-center gap-2 text-white">
                         {item.kind === "course" ? <BookOpen className="h-7 w-7" /> : <Film className="h-7 w-7" />}
                         <span className="text-xs">{item.kind === "course" ? t.course : t.single}</span>
                       </div>
@@ -180,16 +181,16 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
                       </div>
                     )}
                   </div>
-                  <div className="p-3.5 space-y-1.5">
-                    <h3 dir="auto" className="font-semibold text-sm truncate group-hover:text-[var(--accent)]">
+                  <div className="pt-3 space-y-1.5">
+                    <h3 dir="auto" className="font-bold text-base line-clamp-2 group-hover:text-[var(--accent)]">
                       {item.title}
                     </h3>
                     <div className="flex items-center gap-3 text-xs text-[var(--muted)]">
                       {item.kind === "course" && <span>{countFormat.format(item.itemCount)} {t.episodes}</span>}
-                      {mins > 0 && (
+                      {duration && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {minutesFormat.format(mins)}
+                          {duration}
                         </span>
                       )}
                     </div>
@@ -234,82 +235,79 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
 
   return (
     <div className="min-h-screen bg-[var(--bg)]">
-      <header className="sticky top-0 z-20 backdrop-blur-md bg-[var(--bg)]/95 border-b border-[var(--border)] px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          {brand?.logoKey && (
-            <img src={`/api/assets/${brand.logoKey}`} alt="" className="h-7 w-7 rounded object-contain" />
-          )}
-          <span className="font-bold text-lg text-[var(--accent)]">{brand?.brandName ?? t.appName}</span>
-          <div className="relative">
-            <Search className="h-4 w-4 text-[var(--muted)] absolute top-2.5 start-3 pointer-events-none" />
+      <header className="catalog-bar sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--card)]">
+        <div className="mx-auto grid max-w-7xl items-center gap-3 px-4 py-3 md:px-6">
+          <Brand logo={brand?.logoKey} name={brand?.brandName ?? t.appName} />
+          <div className="relative catalog-search">
+            <Search className="h-4 w-4 text-[var(--muted)] absolute top-3.5 start-3 pointer-events-none" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label={t.searchPlaceholder}
               placeholder={t.searchPlaceholder}
-              className="rounded-xl border border-[var(--control-border)] bg-[var(--card)] ps-9 pe-3 py-1.5 text-sm w-44 sm:w-64"
+              className="rounded-xl border border-[var(--border)] bg-[var(--bg)] ps-10 pe-3 h-11 text-sm w-full"
             />
           </div>
-        </div>
-        <div className="flex items-center gap-2 text-sm">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={t.themeToggle}
-            className="rounded-xl border border-[var(--border)] p-2 hover:bg-[var(--card)]"
-          >
-            <SunMoon className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={toggleLocale}
-            className="rounded-xl border border-[var(--border)] px-2.5 py-1.5 flex items-center gap-1.5 hover:bg-[var(--card)]"
-          >
-            <Languages className="h-4 w-4" />
-            <span>{t.langToggle}</span>
-          </button>
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className="rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] px-3 py-1.5 flex items-center gap-1.5 font-medium"
+          <div className="catalog-tools flex items-center text-sm">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={t.themeToggle}
+              className="rounded-xl border border-[var(--border)] p-2 hover:bg-[var(--card)]"
             >
-              <Shield className="h-4 w-4" />
-              <span>{t.adminPanel}</span>
-            </Link>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label={t.logout}
-            className="rounded-xl border border-[var(--border)] p-2 hover:bg-[var(--card)]"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+              <SunMoon className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="rounded-xl border border-[var(--border)] px-2.5 py-1.5 flex items-center gap-1.5 hover:bg-[var(--card)]"
+            >
+              <Languages className="h-4 w-4" />
+              <span className="sr-only lg:not-sr-only">{t.langToggle}</span>
+            </button>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] px-3 py-1.5 flex items-center gap-1.5 font-medium"
+              >
+                <Shield className="h-4 w-4" />
+                <span className="sr-only lg:not-sr-only">{t.adminPanel}</span>
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label={t.logout}
+              className="rounded-xl border border-[var(--border)] p-2 hover:bg-[var(--card)]"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </header>
 
       <p className="sr-only" role="status" aria-atomic="true">{catalogAnnouncement}</p>
-      <main className="p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
+      <main className="p-4 md:p-6 space-y-10 max-w-7xl mx-auto">
         {favoriteError && <StatusMessage tone="error">{t.favoriteError}</StatusMessage>}
         {data?.heroTitle && !search && (
-          <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#881337] to-[#4c0519] text-white p-6 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
+          <section className="relative overflow-hidden rounded-2xl spotlight text-white p-6 md:p-12 flex flex-col items-start justify-center gap-6">
             {data.heroTitle.coverKey && (
               <img
                 src={`/api/assets/${data.heroTitle.coverKey}`}
                 alt=""
-                className="absolute inset-0 h-full w-full object-cover opacity-25 pointer-events-none"
+                className="absolute inset-0 h-full w-full object-cover pointer-events-none"
               />
             )}
-            <div className="relative z-10 space-y-2 max-w-xl">
+            <div className="relative z-10 space-y-3 max-w-xl">
               <span className="inline-block rounded-full bg-white/15 px-3 py-0.5 text-xs">
                 {data.heroTitle.kind === "course" ? t.course : t.single}
               </span>
-              <h1 dir="auto" className="text-2xl md:text-3xl font-bold">
+              <h1 dir="auto" className="text-2xl md:text-4xl leading-snug font-bold">
                 {data.heroTitle.title}
               </h1>
               {data.heroTitle.description && (
-                <p dir="auto" className="text-sm opacity-90 line-clamp-2">
+                <p dir="auto" className="text-base leading-7 opacity-90 line-clamp-2">
                   {data.heroTitle.description}
                 </p>
               )}
