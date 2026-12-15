@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, Heart } from "lucide-react";
-import { VideoPlayer, PlayerItem } from "@/components/VideoPlayer";
+import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import { getMessages, type Locale } from "@/lib/i18n";
+import { VideoPlayer, type PlayerItem } from "@/components/VideoPlayer";
 
 interface Chapter {
   id: string;
@@ -32,29 +35,40 @@ interface TitleDetail {
   courseCoveragePct: number;
 }
 
-export function TitlePlayerView() {
+export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "course" | "single" }) {
+  const t = getMessages(locale);
+  const numbers = new Intl.NumberFormat(locale);
+  const percentages = new Intl.NumberFormat(locale, { style: "percent" });
   const params = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
   const episodeParam = searchParams.get("episode");
 
   const [data, setData] = useState<TitleDetail | null>(null);
-  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [favoriteFailed, setFavoriteFailed] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch(`/api/titles/${params.slug}`)
+    const controller = new AbortController();
+    fetch(`/api/titles/${params.slug}`, { signal: controller.signal })
       .then(async (res) => {
         if (res.status === 401) {
-          router.push(`/login?returnTo=/course/${params.slug}`);
+          if (!controller.signal.aborted) {
+            const route = kind === "course" ? "course" : "watch";
+            const destination = `/${route}/${params.slug}${episodeParam ? `?episode=${encodeURIComponent(episodeParam)}` : ""}`;
+            router.push(`/login?returnTo=${encodeURIComponent(destination)}`);
+          }
           return null;
         }
         if (!res.ok) throw new Error("Not found");
         return res.json();
       })
       .then((json: TitleDetail | null) => {
-        if (!json) return;
+        if (!json || controller.signal.aborted) return;
+        setLoadFailed(false);
         setData(json);
         const items = json.items;
         if (items.length === 0) return;
@@ -68,39 +82,51 @@ export function TitlePlayerView() {
           setOpenChapters(new Set([chosen.chapterId]));
         }
       })
-      .catch(() => setError("محتوا یافت نشد یا دسترسی ندارید."));
-  }, [params.slug]);
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      });
+    return () => controller.abort();
+  }, [params.slug, kind, router]);
 
-  if (error) {
+  if (loadFailed) {
     return (
       <main className="min-h-screen p-6 flex flex-col items-center justify-center gap-4">
-        <p>{error}</p>
+        <StatusMessage tone="error">{t.titleUnavailable}</StatusMessage>
         <Link href="/" className="text-[var(--accent)] underline">
-          بازگشت به خانه
+          {t.home}
         </Link>
       </main>
     );
   }
 
   if (!data) {
-    return <main className="min-h-screen p-6">در حال بارگذاری...</main>;
+    return <main className="min-h-screen p-6"><p role="status">{t.loading}</p></main>;
   }
 
   const currentIdx = data.items.findIndex((i) => i.id === activeId);
   const currentItem = currentIdx >= 0 ? data.items[currentIdx] : data.items[0];
 
-  function selectEpisode(id: string) {
-    setActiveId(id);
-    const base = data!.title.kind === "course" ? `/course/${data!.title.slug}` : `/watch/${data!.title.slug}`;
-    router.replace(`${base}?episode=${id}`, { scroll: false });
+  function selectEpisode(episode: TitleDetail["items"][number]) {
+    setActiveId(episode.id);
+    const chapterId = episode.chapterId;
+    if (chapterId) setOpenChapters((previous) => new Set(previous).add(chapterId));
+    const base = kind === "course" ? `/course/${params.slug}` : `/watch/${params.slug}`;
+    router.replace(`${base}?episode=${encodeURIComponent(episode.id)}`, { scroll: false });
   }
 
   async function toggleFavorite() {
-    if (!data) return;
-    const res = await fetch(`/api/favorites/${data.title.id}`, { method: "PUT" });
-    if (res.ok) {
-      const json = await res.json();
-      setData({ ...data, favorited: json.favorited });
+    if (!data || savingFavorite) return;
+    setSavingFavorite(true);
+    setFavoriteFailed(false);
+    try {
+      const res = await fetch(`/api/favorites/${data.title.id}`, { method: "PUT" });
+      if (!res.ok) throw new Error("Favorite request failed");
+      const { favorited } = await res.json();
+      setData((current) => current?.title.id === data.title.id ? { ...current, favorited } : current);
+    } catch {
+      setFavoriteFailed(true);
+    } finally {
+      setSavingFavorite(false);
     }
   }
 
@@ -121,39 +147,44 @@ export function TitlePlayerView() {
     <main className="min-h-screen bg-[var(--bg)] p-4 md:p-6">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link href="/" className="text-sm font-medium text-[var(--accent)] hover:underline">
-          ← بازگشت به خانه
+          {t.home}
         </Link>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="text-[var(--muted)]">
-            {data.items.length} قسمت • {totalMinutes} دقیقه • پیشرفت: {data.courseCoveragePct}%
+            {numbers.format(data.items.length)} {t.episodes} · {new Intl.NumberFormat(locale, { style: "unit", unit: "minute" }).format(totalMinutes)}
           </span>
-          <button
-            type="button"
+          {data.title.kind === "single" && (
+            <span className="text-[var(--muted)]">
+              {t.watchProgress} {percentages.format(data.courseCoveragePct / 100)}
+            </span>
+          )}
+          <Button
+            variant="secondary"
             onClick={toggleFavorite}
-            className={`rounded-lg border border-[var(--border)] px-3 py-1.5 flex items-center gap-1.5 text-xs ${
-              data.favorited ? "text-[var(--accent)] border-[var(--accent)]" : ""
-            }`}
+            aria-pressed={data.favorited}
+            aria-disabled={savingFavorite || undefined}
+            className={data.favorited ? "border-[var(--accent)] text-[var(--accent)]" : undefined}
           >
-            <Heart className={`h-4 w-4 ${data.favorited ? "fill-current" : ""}`} />
-            <span>{data.favorited ? "علاقه‌مندی" : "افزودن به علاقه‌مندی"}</span>
-          </button>
+            <Heart aria-hidden="true" className={`size-4 ${data.favorited ? "fill-current" : ""}`} />
+            {t.favoriteTitle}
+          </Button>
         </div>
       </header>
+      {favoriteFailed && <StatusMessage tone="error" className="mb-4">{t.favoriteError}</StatusMessage>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
           {currentItem ? (
             <VideoPlayer
               item={currentItem}
+              locale={locale}
               hasPrev={currentIdx > 0}
               hasNext={currentIdx >= 0 && currentIdx < data.items.length - 1}
-              onPrev={() => selectEpisode(data.items[currentIdx - 1].id)}
-              onNext={() => selectEpisode(data.items[currentIdx + 1].id)}
+              onPrev={() => selectEpisode(data.items[currentIdx - 1])}
+              onNext={() => selectEpisode(data.items[currentIdx + 1])}
             />
           ) : (
-            <div className="p-6 border border-[var(--border)] rounded-xl">
-              قسمتی منتشر نشده است.
-            </div>
+            <StatusMessage>{t.noEpisodes}</StatusMessage>
           )}
           <div>
             <h1 dir="auto" className="text-xl font-bold">{data.title.title}</h1>
@@ -171,57 +202,63 @@ export function TitlePlayerView() {
         </div>
 
         {data.title.kind === "course" && (
-          <aside className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 max-h-[80vh] overflow-y-auto">
+          <aside aria-labelledby="episode-list-heading" className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 max-h-[80vh] overflow-y-auto">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <h2 className="font-bold text-base">فصل‌ها و قسمت‌ها</h2>
-                <span className="text-xs text-[var(--muted)]">{data.courseCoveragePct}%</span>
+                <h2 id="episode-list-heading" className="font-bold text-base">{t.chaptersAndEpisodes}</h2>
+                <span aria-hidden="true" className="text-xs text-[var(--muted)]">{percentages.format(data.courseCoveragePct / 100)}</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
-                <div className="h-full bg-[var(--accent)] transition-all" style={{ width: `${data.courseCoveragePct}%` }} />
+              <div
+                role="progressbar"
+                aria-label={t.courseProgress}
+                aria-valuenow={data.courseCoveragePct}
+                className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--progress-track)]"
+              >
+                <div className="h-full bg-[var(--progress-fill)] transition-[width]" style={{ width: `${data.courseCoveragePct}%` }} />
               </div>
             </div>
             {data.chapters.map((ch) => {
               const chItems = data.items.filter((i) => i.chapterId === ch.id);
               if (chItems.length === 0) return null;
               const isOpen = openChapters.has(ch.id);
+              const panelId = `chapter-${ch.id}-episodes`;
               return (
                 <div key={ch.id} className="border-b border-[var(--border)] pb-2 last:border-0">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
                     onClick={() => toggleChapter(ch.id)}
-                    className="w-full flex items-center justify-between text-xs font-semibold text-[var(--muted)] px-2 py-1.5 hover:text-[var(--fg)]"
+                    className="w-full justify-between border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
                   >
                     <span dir="auto" className="truncate">{ch.title}</span>
-                    {isOpen ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronLeft className="h-4 w-4 shrink-0" />}
-                  </button>
-                  {isOpen && (
-                    <div className="space-y-1 mt-1">
-                      {chItems.map((ep) => {
-                        const isActive = ep.id === currentItem?.id;
-                        const secs = Math.round(ep.durationMs / 1000);
-                        const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-                        const ss = String(secs % 60).padStart(2, "0");
-                        return (
-                          <button
-                            key={ep.id}
-                            type="button"
-                            onClick={() => selectEpisode(ep.id)}
-                            className={`w-full text-start rounded-lg px-3 py-2 text-sm flex items-center justify-between gap-2 ${
-                              isActive
-                                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                                : "hover:bg-[var(--bg)]"
-                            }`}
-                          >
-                            <span dir="auto" className="truncate">{ep.label}</span>
-                            <span className="text-[11px] opacity-75 shrink-0" dir="ltr">
-                              {secs > 0 ? `${mm}:${ss}` : ""} {ep.completed ? "✓" : ""}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                    {isOpen
+                      ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+                      : <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
+                  </Button>
+                  <div id={panelId} hidden={!isOpen} className="mt-1 space-y-1">
+                    {chItems.map((ep) => {
+                      const isActive = ep.id === currentItem?.id;
+                      const secs = Math.round(ep.durationMs / 1000);
+                      const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+                      const ss = String(secs % 60).padStart(2, "0");
+                      return (
+                        <Button
+                          key={ep.id}
+                          variant={isActive ? "primary" : "secondary"}
+                          aria-current={isActive ? "true" : undefined}
+                          onClick={() => selectEpisode(ep)}
+                          className={`w-full justify-between px-3 text-start ${isActive ? "" : "border-transparent bg-transparent hover:bg-[var(--bg)]"}`}
+                        >
+                          <span dir="auto" className="truncate">{ep.label}</span>
+                          <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums">
+                            {secs > 0 && <bdi dir="ltr">{mm}:{ss}</bdi>}
+                            {ep.completed && <><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t.completed}</span></>}
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}

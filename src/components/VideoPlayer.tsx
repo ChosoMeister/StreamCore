@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { getMessages, type Locale } from "@/lib/i18n";
 
 export interface PlayerItem {
   id: string;
@@ -12,13 +14,15 @@ export interface PlayerItem {
 
 interface VideoPlayerProps {
   item: PlayerItem;
+  locale: Locale;
   hasPrev: boolean;
   hasNext: boolean;
   onPrev: () => void;
   onNext: () => void;
 }
 
-export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPlayerProps) {
+export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: VideoPlayerProps) {
+  const t = getMessages(locale);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playIdRef = useRef<string | null>(null);
   const seqRef = useRef(0);
@@ -135,8 +139,7 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (video.paused) video.play().catch(() => {});
@@ -167,7 +170,7 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
     video.addEventListener("seeked", onSeeked);
     video.addEventListener("ended", onEnded);
     window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("keydown", onKeyDown);
+    video.addEventListener("keydown", onKeyDown);
 
     return () => {
       clearInterval(timer);
@@ -177,14 +180,14 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
       video.removeEventListener("seeked", onSeeked);
       video.removeEventListener("ended", onEnded);
       window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("keydown", onKeyDown);
+      video.removeEventListener("keydown", onKeyDown);
     };
   }, [item.id]);
 
   if (!item.available) {
     return (
       <div className="aspect-video w-full rounded-xl bg-zinc-900 text-zinc-300 flex items-center justify-center p-6 text-center">
-        فایل این قسمت در حال حاضر در دسترس نیست.
+        {t.mediaUnavailable}
       </div>
     );
   }
@@ -196,46 +199,29 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
           ref={videoRef}
           key={item.id}
           src={`/api/play/${item.id}`}
+          aria-label={item.label}
           controls
           playsInline
           className="h-full w-full"
         />
         {autoplayBlocked && (
-          <button
-            type="button"
-            onClick={() => {
-              videoRef.current?.play().catch(() => {});
-              setAutoplayBlocked(false);
-            }}
-            className="absolute inset-0 m-auto h-12 w-40 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-medium shadow-lg"
+          <Button
+            onClick={() => videoRef.current?.play().catch(() => {})}
+            className="absolute inset-0 m-auto h-12 w-fit shadow-lg"
           >
-            شروع پخش
-          </button>
+            {t.playStart}
+          </Button>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!hasPrev}
-            onClick={onPrev}
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 disabled:opacity-40"
-          >
-            قبلی
-          </button>
-          <button
-            type="button"
-            disabled={!hasNext}
-            onClick={onNext}
-            className="rounded-lg border border-[var(--border)] px-3 py-1.5 disabled:opacity-40"
-          >
-            بعدی
-          </button>
+          <Button variant="secondary" disabled={!hasPrev} onClick={onPrev}>{t.previous}</Button>
+          <Button variant="secondary" disabled={!hasNext} onClick={onNext}>{t.next}</Button>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="speed-select" className="text-[var(--muted)]">
-            سرعت:
+            {t.playbackSpeed}
           </label>
           <select
             id="speed-select"
@@ -254,8 +240,9 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
             <option value={2}>2x</option>
           </select>
           {typeof document !== "undefined" && document.pictureInPictureEnabled && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              aria-label={t.pictureInPicture}
               onClick={() => {
                 const v = videoRef.current;
                 if (!v) return;
@@ -265,10 +252,9 @@ export function VideoPlayer({ item, hasPrev, hasNext, onPrev, onNext }: VideoPla
                   v.requestPictureInPicture().catch(() => {});
                 }
               }}
-              className="rounded-lg border border-[var(--border)] px-2.5 py-1 hover:bg-[var(--card)]"
             >
               PiP
-            </button>
+            </Button>
           )}
         </div>
       </div>

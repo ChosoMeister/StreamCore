@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Play, Search, SunMoon, Languages, Shield, LogOut, Film, BookOpen, Heart, Clock } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { StatusMessage } from "@/components/ui/StatusMessage";
 import { getMessages, type Locale } from "@/lib/i18n";
 
 interface CatalogTitle {
@@ -21,6 +23,7 @@ interface CatalogTitle {
 
 interface CatalogData {
   brand: { brandName: string; logoKey: string | null };
+  all: CatalogTitle[];
   heroTitle: CatalogTitle | null;
   continueWatching: CatalogTitle[];
   favorites: CatalogTitle[];
@@ -29,20 +32,75 @@ interface CatalogData {
   categories: Array<{ category: { id: string; name: string }; titles: CatalogTitle[] }>;
 }
 
+type CatalogResult = {
+  key: string;
+  data: CatalogData | null;
+};
+
+function updateFavorite(data: CatalogData, titleId: string, favorited: boolean): CatalogData {
+  const update = (title: CatalogTitle) => title.id === titleId ? { ...title, favorited } : title;
+  const all = data.all.map(update);
+  const title = all.find((item) => item.id === titleId);
+  const favorites = data.favorites.filter((item) => item.id !== titleId);
+  if (title?.favorited) favorites.unshift(title);
+
+  return {
+    ...data,
+    all,
+    favorites,
+    heroTitle: data.heroTitle && update(data.heroTitle),
+    continueWatching: data.continueWatching.map(update),
+    newest: data.newest.map(update),
+    mostViewed: data.mostViewed.map(update),
+    categories: data.categories.map((group) => ({ ...group, titles: group.titles.map(update) })),
+  };
+}
+
 export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Locale }) {
   const router = useRouter();
   const t = getMessages(locale);
-  const [data, setData] = useState<CatalogData | null>(null);
+  const minutesFormat = new Intl.NumberFormat(locale, { style: "unit", unit: "minute" });
+  const countFormat = new Intl.NumberFormat(locale);
+  const [result, setResult] = useState<CatalogResult | null>(null);
+  const [brand, setBrand] = useState<CatalogData["brand"]>();
   const [query, setQuery] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [pendingFavorites, setPendingFavorites] = useState<Set<string>>(() => new Set());
+  const [favoriteError, setFavoriteError] = useState(false);
+  const search = query.trim();
+  const requestKey = `${attempt}:${search}`;
+  const loading = result?.key !== requestKey;
+  const data = loading ? null : result.data;
+  const activeRequest = useRef<{ favoriteChanges: Map<string, boolean> }>(null);
 
   useEffect(() => {
-    const url = query ? `/api/catalog?q=${encodeURIComponent(query)}` : "/api/catalog";
-    fetch(url)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json) setData(json);
-      });
-  }, [query]);
+    const controller = new AbortController();
+    const request = { favoriteChanges: new Map<string, boolean>() };
+    activeRequest.current = request;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const url = search ? `/api/catalog?q=${encodeURIComponent(search)}` : "/api/catalog";
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error("Catalog request failed");
+        let data: CatalogData = await res.json();
+        if (controller.signal.aborted) return;
+        for (const [id, favorited] of request.favoriteChanges) data = updateFavorite(data, id, favorited);
+        setBrand(data.brand);
+        setResult({ key: requestKey, data });
+      } catch {
+        if (!controller.signal.aborted) setResult({ key: requestKey, data: null });
+      } finally {
+        if (activeRequest.current === request) activeRequest.current = null;
+      }
+    }, search ? 180 : 0);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+      if (activeRequest.current === request) activeRequest.current = null;
+    };
+  }, [requestKey, search]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -61,14 +119,27 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
     router.refresh();
   }
 
-  async function toggleCardFavorite(e: React.MouseEvent, titleId: string) {
-    e.preventDefault();
-    e.stopPropagation();
-    const res = await fetch(`/api/favorites/${titleId}`, { method: "PUT" });
-    if (!res.ok) return;
-    const url = query ? `/api/catalog?q=${encodeURIComponent(query)}` : "/api/catalog";
-    const refreshed = await fetch(url).then((r) => (r.ok ? r.json() : null));
-    if (refreshed) setData(refreshed);
+  async function toggleCardFavorite(titleId: string) {
+    if (pendingFavorites.has(titleId)) return;
+    setPendingFavorites((pending) => new Set(pending).add(titleId));
+    setFavoriteError(false);
+    try {
+      const res = await fetch(`/api/favorites/${titleId}`, { method: "PUT" });
+      if (!res.ok) throw new Error("Favorite request failed");
+      const { favorited }: { favorited: boolean } = await res.json();
+      activeRequest.current?.favoriteChanges.set(titleId, favorited);
+      setResult((current) => current?.data
+        ? { ...current, data: updateFavorite(current.data, titleId, favorited) }
+        : current);
+    } catch {
+      setFavoriteError(true);
+    } finally {
+      setPendingFavorites((pending) => {
+        const next = new Set(pending);
+        next.delete(titleId);
+        return next;
+      });
+    }
   }
 
   const renderRow = (heading: string, list: CatalogTitle[]) => {
@@ -80,62 +151,63 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
           {list.map((item) => {
             const mins = Math.round(item.totalDurationMs / 60000);
             return (
-              <Link
-                key={item.id}
-                href={item.kind === "course" ? `/course/${item.slug}` : `/watch/${item.slug}`}
-                className="group rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden hover:border-[var(--accent)] hover:shadow-md transition flex flex-col"
-              >
-                <div className="relative aspect-video bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center overflow-hidden">
-                  {item.coverKey ? (
-                    <img
-                      src={`/api/assets/${item.coverKey}`}
-                      alt={item.title}
-                      className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-1.5 text-[var(--muted)]">
-                      {item.kind === "course" ? <BookOpen className="h-7 w-7" /> : <Film className="h-7 w-7" />}
-                      <span className="text-xs">{item.kind === "course" ? t.course : t.single}</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => toggleCardFavorite(e, item.id)}
-                    aria-label={t.favorites}
-                    className={`absolute top-2 end-2 z-10 rounded-full p-1.5 backdrop-blur-sm transition ${
-                      item.favorited
-                        ? "bg-[var(--accent)] text-white"
-                        : "bg-black/40 text-white opacity-0 group-hover:opacity-100"
-                    }`}
-                  >
-                    <Heart className={`h-3.5 w-3.5 ${item.favorited ? "fill-current" : ""}`} />
-                  </button>
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center pointer-events-none">
-                    <span className="opacity-0 group-hover:opacity-100 transition rounded-full bg-[var(--accent)] text-[var(--accent-fg)] p-2.5 shadow-lg">
-                      <Play className="h-4 w-4 fill-current" />
-                    </span>
-                  </div>
-                  {item.coveragePct > 0 && (
-                    <div className="absolute bottom-0 inset-x-0 h-1 bg-black/40">
-                      <div className="h-full bg-[var(--accent)]" style={{ width: `${item.coveragePct}%` }} />
-                    </div>
-                  )}
-                </div>
-                <div className="p-3.5 space-y-1.5">
-                  <h3 dir="auto" className="font-semibold text-sm truncate group-hover:text-[var(--accent)]">
-                    {item.title}
-                  </h3>
-                  <div className="flex items-center gap-3 text-xs text-[var(--muted)]">
-                    {item.kind === "course" && <span>{item.itemCount} {t.episodes}</span>}
-                    {mins > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {mins}m
+              <article key={item.id} className="relative">
+                <Link
+                  href={item.kind === "course" ? `/course/${item.slug}` : `/watch/${item.slug}`}
+                  className="group rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden hover:border-[var(--accent)] hover:shadow-md transition flex flex-col"
+                >
+                  <div className="relative aspect-video bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center overflow-hidden">
+                    {item.coverKey ? (
+                      <img
+                        src={`/api/assets/${item.coverKey}`}
+                        alt=""
+                        className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1.5 text-[var(--muted)]">
+                        {item.kind === "course" ? <BookOpen className="h-7 w-7" /> : <Film className="h-7 w-7" />}
+                        <span className="text-xs">{item.kind === "course" ? t.course : t.single}</span>
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-center justify-center pointer-events-none">
+                      <span className="opacity-0 group-hover:opacity-100 transition rounded-full bg-[var(--primary)] text-[var(--primary-fg)] p-2.5 shadow-lg">
+                        <Play className="h-4 w-4 fill-current" />
                       </span>
+                    </div>
+                    {item.coveragePct > 0 && (
+                      <div className="absolute bottom-0 inset-x-0 h-1 bg-black/40">
+                        <div className="h-full bg-[var(--primary)]" style={{ width: `${item.coveragePct}%` }} />
+                      </div>
                     )}
                   </div>
-                </div>
-              </Link>
+                  <div className="p-3.5 space-y-1.5">
+                    <h3 dir="auto" className="font-semibold text-sm truncate group-hover:text-[var(--accent)]">
+                      {item.title}
+                    </h3>
+                    <div className="flex items-center gap-3 text-xs text-[var(--muted)]">
+                      {item.kind === "course" && <span>{countFormat.format(item.itemCount)} {t.episodes}</span>}
+                      {mins > 0 && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {minutesFormat.format(mins)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+                <Button
+                  variant="icon"
+                  onClick={() => toggleCardFavorite(item.id)}
+                  aria-label={`${t.favoriteTitle} — ${item.title}`}
+                  aria-pressed={item.favorited}
+                  aria-disabled={pendingFavorites.has(item.id) || undefined}
+                  className={`absolute end-2 top-2 z-10 border border-white/35 focus-visible:outline-white focus-visible:ring-2 focus-visible:ring-black ${item.favorited
+                    ? "bg-[var(--primary)] text-[var(--primary-fg)]"
+                    : "bg-black/75 text-white hover:bg-black"}`}
+                >
+                  <Heart aria-hidden="true" className={`size-5 ${item.favorited ? "fill-current" : ""}`} />
+                </Button>
+              </article>
             );
           })}
         </div>
@@ -145,28 +217,38 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
 
   const hasAnyContent =
     data &&
-    (data.continueWatching.length > 0 ||
+    (data.heroTitle !== null ||
+      data.continueWatching.length > 0 ||
       data.favorites.length > 0 ||
       data.newest.length > 0 ||
       data.mostViewed.length > 0 ||
       data.categories.length > 0);
 
+  let catalogAnnouncement = "";
+  if (loading && !search) catalogAnnouncement = t.loading;
+  else if (data && search) {
+    catalogAnnouncement = data.all.length
+      ? t.resultCount(data.all.length, countFormat.format(data.all.length))
+      : t.noResults;
+  } else if (data && !hasAnyContent) catalogAnnouncement = t.emptyCatalog;
+
   return (
     <div className="min-h-screen bg-[var(--bg)]">
-      <header className="sticky top-0 z-20 backdrop-blur-md bg-[var(--bg)]/85 border-b border-[var(--border)] px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <header className="sticky top-0 z-20 backdrop-blur-md bg-[var(--bg)]/95 border-b border-[var(--border)] px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          {data?.brand.logoKey && (
-            <img src={`/api/assets/${data.brand.logoKey}`} alt={data.brand.brandName} className="h-7 w-7 rounded object-contain" />
+          {brand?.logoKey && (
+            <img src={`/api/assets/${brand.logoKey}`} alt="" className="h-7 w-7 rounded object-contain" />
           )}
-          <span className="font-bold text-lg text-[var(--accent)]">{data?.brand.brandName ?? t.appName}</span>
+          <span className="font-bold text-lg text-[var(--accent)]">{brand?.brandName ?? t.appName}</span>
           <div className="relative">
             <Search className="h-4 w-4 text-[var(--muted)] absolute top-2.5 start-3 pointer-events-none" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label={t.searchPlaceholder}
               placeholder={t.searchPlaceholder}
-              className="rounded-xl border border-[var(--border)] bg-[var(--card)] ps-9 pe-3 py-1.5 text-sm w-44 sm:w-64"
+              className="rounded-xl border border-[var(--control-border)] bg-[var(--card)] ps-9 pe-3 py-1.5 text-sm w-44 sm:w-64"
             />
           </div>
         </div>
@@ -190,7 +272,7 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
           {isAdmin && (
             <Link
               href="/admin"
-              className="rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] px-3 py-1.5 flex items-center gap-1.5 font-medium"
+              className="rounded-xl bg-[var(--primary)] text-[var(--primary-fg)] px-3 py-1.5 flex items-center gap-1.5 font-medium"
             >
               <Shield className="h-4 w-4" />
               <span>{t.adminPanel}</span>
@@ -207,8 +289,10 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
         </div>
       </header>
 
+      <p className="sr-only" role="status" aria-atomic="true">{catalogAnnouncement}</p>
       <main className="p-4 md:p-6 space-y-8 max-w-7xl mx-auto">
-        {data?.heroTitle && !query && (
+        {favoriteError && <StatusMessage tone="error">{t.favoriteError}</StatusMessage>}
+        {data?.heroTitle && !search && (
           <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#881337] to-[#4c0519] text-white p-6 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
             {data.heroTitle.coverKey && (
               <img
@@ -244,8 +328,8 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
           </section>
         )}
 
-        {!data ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        {loading ? (
+          <div aria-hidden="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden animate-pulse">
                 <div className="aspect-video bg-zinc-200 dark:bg-zinc-800" />
@@ -256,19 +340,22 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
               </div>
             ))}
           </div>
-        ) : !hasAnyContent ? (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-10 text-center space-y-3">
-            <p className="text-sm text-[var(--muted)]">{t.noContent}</p>
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="rounded-xl border border-[var(--border)] px-4 py-1.5 text-xs hover:bg-[var(--bg)]"
-              >
-                ×
-              </button>
-            )}
+        ) : !data ? (
+          <div className="space-y-3">
+            <StatusMessage tone="error">{t.catalogError}</StatusMessage>
+            <Button variant="secondary" onClick={() => setAttempt((current) => current + 1)}>
+              {t.retry}
+            </Button>
           </div>
+        ) : search ? (
+          data.all.length > 0 ? renderRow(t.searchResults, data.all) : (
+            <div className="space-y-3">
+              <StatusMessage announce={false}>{t.noResults}</StatusMessage>
+              <Button variant="secondary" onClick={() => setQuery("")}>{t.clearSearch}</Button>
+            </div>
+          )
+        ) : !hasAnyContent ? (
+          <StatusMessage announce={false} className="p-8 text-center">{t.emptyCatalog}</StatusMessage>
         ) : (
           <>
             {renderRow(t.continueWatching, data.continueWatching)}

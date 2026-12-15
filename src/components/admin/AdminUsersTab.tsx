@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import { TextField } from "@/components/ui/Field";
 
 interface AdminUser {
   id: string;
@@ -112,27 +114,15 @@ export function AdminUsersTab() {
 
   return (
     <div className="space-y-6">
-      {err && <div className="rounded-lg border border-red-400/50 bg-red-500/10 px-4 py-2 text-sm text-red-500">{err}</div>}
-      {msg && <div className="rounded-lg border border-emerald-400/50 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-500">{msg}</div>}
+      {err && <StatusMessage tone="error">{err}</StatusMessage>}
+      {msg && <StatusMessage tone="success">{msg}</StatusMessage>}
 
       <form onSubmit={handleCreate} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
-        <div>
-          <label className="block text-xs mb-1">موبایل</label>
-          <input dir="ltr" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="09123456789" className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs mb-1">نام کاربری</label>
-          <input dir="ltr" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ali_reza" className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs mb-1">نام</label>
-          <input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs mb-1">نام خانوادگی</label>
-          <input value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <button type="submit" className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium">
+        <TextField label="موبایل" dir="ltr" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="09123456789" />
+        <TextField label="نام کاربری" dir="ltr" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ali_reza" />
+        <TextField label="نام" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        <TextField label="نام خانوادگی" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        <button type="submit" className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium">
           ثبت کاربر
         </button>
       </form>
@@ -140,12 +130,12 @@ export function AdminUsersTab() {
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-sm">ورود گروهی با اکسل (mobile, username, first_name, last_name, content_slug)</h3>
-          <input type="file" accept=".xlsx" onChange={handleExcelUpload} className="text-xs" />
+          <TextField type="file" label="فایل اکسل" accept=".xlsx" onChange={handleExcelUpload} />
         </div>
         {previewRows.length > 0 && (
           <div className="space-y-3">
             <div className="flex justify-end">
-              <button type="button" onClick={handleCommitExcel} className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-1.5 text-xs">
+              <button type="button" onClick={handleCommitExcel} className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-1.5 text-xs">
                 تأیید و ورود ردیف‌های سالم
               </button>
             </div>

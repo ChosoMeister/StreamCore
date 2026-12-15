@@ -1,0 +1,32 @@
+import { eq } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { cache } from "react";
+import { getDb } from "@/db";
+import { settings } from "@/db/schema";
+import type { Locale } from "@/lib/i18n";
+
+export const getSiteAppearance = cache(async () => {
+  const cookieStore = await cookies();
+  const preferredLocale = cookieStore.get("sc_locale")?.value;
+  let stored: { accentColor: string; localeDefault: string } | undefined;
+
+  try {
+    [stored] = await getDb()
+      .select({ accentColor: settings.accentColor, localeDefault: settings.localeDefault })
+      .from(settings)
+      .where(eq(settings.id, 1))
+      .limit(1);
+  } catch {
+    // Keep the default appearance available during build or database downtime.
+  }
+
+  const locale: Locale = preferredLocale === "en" || preferredLocale === "fa"
+    ? preferredLocale
+    : stored?.localeDefault === "en" ? "en" : "fa";
+
+  return {
+    locale,
+    isDark: cookieStore.get("sc_theme")?.value === "dark",
+    accentColor: stored?.accentColor,
+  };
+});

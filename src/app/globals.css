@@ -6,23 +6,50 @@
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/700.css";
 
-:root {
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.light {
+  color-scheme: light;
   --bg: #ffffff;
   --fg: #18181b;
   --card: #f9fafb;
   --border: #e4e4e7;
-  --accent: #881337;
-  --accent-fg: #ffffff;
+  --accent: var(--brand-ink-light, #881337);
+  --primary: var(--brand-color, #881337);
+  --primary-fg: var(--brand-fg, #ffffff);
+  --focus: #881337;
+  --progress-track: #e4e4e7;
+  --progress-fill: #881337;
+  --control-border: #7b7b85;
+  --error-fg: #991b1b;
+  --error-bg: #fef2f2;
+  --error-border: #fca5a5;
+  --success-fg: #065f46;
+  --success-bg: #ecfdf5;
+  --success-border: #6ee7b7;
   --muted: #71717a;
 }
 
 .dark {
+  color-scheme: dark;
   --bg: #09090b;
   --fg: #fafafa;
   --card: #18181b;
   --border: #27272a;
-  --accent: #be123c;
-  --accent-fg: #ffffff;
+  --accent: var(--brand-ink-dark, #fb7185);
+  --primary: var(--brand-color, #be123c);
+  --primary-fg: var(--brand-fg, #ffffff);
+  --focus: #fda4b8;
+  --progress-track: #3f3f46;
+  --progress-fill: #fda4b8;
+  --control-border: #81818b;
+  --error-fg: #fecaca;
+  --error-bg: #3b151a;
+  --error-border: #9b3e4a;
+  --success-fg: #a7f3d0;
+  --success-bg: #10362e;
+  --success-border: #34775f;
   --muted: #a1a1aa;
 }
 
@@ -32,8 +59,12 @@ body {
   font-family: "Vazirmatn", "Inter", system-ui, -apple-system, sans-serif;
 }
 
+html[lang="en"] body {
+  font-family: "Inter", "Vazirmatn", system-ui, -apple-system, sans-serif;
+}
+
 *:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

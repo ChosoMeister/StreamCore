@@ -1,8 +1,7 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/modules/auth/session";
 import { HomeCatalog } from "@/components/HomeCatalog";
-import type { Locale } from "@/lib/i18n";
+import { getSiteAppearance } from "@/lib/site-appearance";
 
 export default async function HomePage() {
   const user = await getCurrentUser();
@@ -10,8 +9,7 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const cookieStore = await cookies();
-  const locale: Locale = cookieStore.get("sc_locale")?.value === "en" ? "en" : "fa";
+  const { locale } = await getSiteAppearance();
 
   return <HomeCatalog isAdmin={user.role === "admin"} locale={locale} />;
 }

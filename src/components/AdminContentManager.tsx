@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import { Field, TextField } from "@/components/ui/Field";
 
 interface AdminTitle {
   id: string;
@@ -165,16 +167,8 @@ export function AdminContentManager() {
 
   return (
     <section className="space-y-6">
-      {errorMsg && (
-        <div className="rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/40 px-4 py-2 text-sm text-red-700 dark:text-red-300">
-          {errorMsg}
-        </div>
-      )}
-      {statusMsg && (
-        <div className="rounded-lg border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2 text-sm text-emerald-700 dark:text-emerald-300">
-          {statusMsg}
-        </div>
-      )}
+      {errorMsg && <StatusMessage tone="error">{errorMsg}</StatusMessage>}
+      {statusMsg && <StatusMessage tone="success">{statusMsg}</StatusMessage>}
 
       {/* فرم ساخت دوره جدید */}
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-4">
@@ -191,46 +185,39 @@ export function AdminContentManager() {
         </div>
 
         <form onSubmit={handleCreateCourse} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div>
-            <label className="block text-xs mb-1">عنوان دوره</label>
-            <input
-              type="text"
-              required
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="مثلاً: اصول بازاریابی"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs mb-1">شناسه پوشه (slug انگلیسی)</label>
-            <input
-              type="text"
-              dir="ltr"
-              required
-              pattern="[a-zA-Z0-9_-]+"
-              value={newSlug}
-              onChange={(e) => setNewSlug(e.target.value)}
-              placeholder="marketing"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs mb-1">سطح دسترسی</label>
-            <select
-              value={accessMode}
-              onChange={(e) => setAccessMode(e.target.value as "all" | "admin_approved" | "selected")}
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
-            >
-              <option value="all">همه کاربران</option>
-              <option value="admin_approved">تأییدشده توسط مدیر</option>
-              <option value="selected">افراد منتخب</option>
-            </select>
-          </div>
+          <TextField
+            label="عنوان دوره"
+            required
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="مثلاً: اصول بازاریابی"
+          />
+          <TextField
+            label="شناسه پوشه (slug انگلیسی)"
+            dir="ltr"
+            required
+            pattern={String.raw`[a-zA-Z0-9_\-]+`}
+            value={newSlug}
+            onChange={(e) => setNewSlug(e.target.value)}
+            placeholder="marketing"
+          />
+          <Field label="سطح دسترسی">
+            {(control) => (
+              <select
+                {...control}
+                value={accessMode}
+                onChange={(e) => setAccessMode(e.target.value as AdminTitle["accessMode"])}
+              >
+                <option value="all">همه کاربران</option>
+                <option value="admin_approved">تأییدشده توسط مدیر</option>
+                <option value="selected">افراد منتخب</option>
+              </select>
+            )}
+          </Field>
           <button
             type="submit"
             disabled={loading}
-            className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium"
+            className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium"
           >
             ایجاد پیش‌نویس دوره
           </button>
@@ -279,7 +266,7 @@ export function AdminContentManager() {
                       type="button"
                       disabled={loading}
                       onClick={() => handleTogglePublish(t)}
-                      className="rounded-md bg-[var(--accent)] text-[var(--accent-fg)] px-2.5 py-1 text-xs"
+                      className="rounded-md bg-[var(--primary)] text-[var(--primary-fg)] px-2.5 py-1 text-xs"
                     >
                       {t.publishedAt ? "لغو انتشار" : "انتشار"}
                     </button>
@@ -300,7 +287,7 @@ export function AdminContentManager() {
               type="button"
               disabled={loading || selectedIds.size === 0}
               onClick={handleCommitImport}
-              className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium disabled:opacity-50"
+              className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium disabled:opacity-50"
             >
               تأیید و ورود ({selectedIds.size})
             </button>
@@ -326,6 +313,7 @@ export function AdminContentManager() {
                         {selectable && (
                           <input
                             type="checkbox"
+                            aria-label={`انتخاب ${e.relativePath}`}
                             checked={selectedIds.has(e.previewId)}
                             onChange={(ev) => {
                               const next = new Set(selectedIds);

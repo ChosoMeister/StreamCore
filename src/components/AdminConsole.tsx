@@ -30,9 +30,10 @@ export function AdminConsole() {
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
+            aria-pressed={tab === t.id}
             className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
               tab === t.id
-                ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                ? "bg-[var(--primary)] text-[var(--primary-fg)]"
                 : "border border-[var(--border)] hover:bg-[var(--card)]"
             }`}
           >
