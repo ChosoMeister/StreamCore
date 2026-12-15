@@ -237,15 +237,7 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
               error={fieldError("code")} onChange={(e) => setCode(e.target.value)}
               controlClassName="text-center text-lg tracking-widest"
             />
-            <HumanVerifyWidget
-              idleLabel={t.humanVerifyIdle}
-              solvingLabel={t.humanVerifySolving}
-              verifiedLabel={t.humanVerifyVerified}
-              errorLabel={t.humanVerifyError}
-              resetKey={verifyResetKey}
-              onVerify={handleVerifyChange}
-            />
-            <Button type="submit" disabled={loading || !verificationToken} className="w-full">
+            <Button type="submit" disabled={loading} className="w-full">
               {loading ? t.verifying : t.verifyCode}
             </Button>
             <Button variant="secondary" disabled={cooldownActive || loading} onClick={handleRequestOtp} className="w-full">
@@ -271,15 +263,7 @@ export function LoginForm({ locale, brandName, logo }: { locale: Locale; brandNa
               id="lastName" label={t.lastName} autoComplete="family-name" required
               value={lastName} onChange={(e) => setLastName(e.target.value)} error={fieldError("lastName")}
             />
-            <HumanVerifyWidget
-              idleLabel={t.humanVerifyIdle}
-              solvingLabel={t.humanVerifySolving}
-              verifiedLabel={t.humanVerifyVerified}
-              errorLabel={t.humanVerifyError}
-              resetKey={verifyResetKey}
-              onVerify={handleVerifyChange}
-            />
-            <Button type="submit" disabled={loading || !verificationToken} className="w-full">
+            <Button type="submit" disabled={loading} className="w-full">
               {loading ? t.savingProfile : t.saveProfile}
             </Button>
           </form>
