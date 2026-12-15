@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
+import { filters, learningReport } from "@/modules/reports/learning";
+import { recordPresence } from "@/modules/reports/presence";
 import ExcelJS from "exceljs";
 import { setupTestEnv, resetTestDatabase } from "./helpers/test-env";
 import { closeDb, getDb } from "@/db";
-import { items, media, plays, progress, titles, users } from "@/db/schema";
+import { grants, sessions, items, media, plays, progress, titles, users } from "@/db/schema";
 import {
   buildReportsWorkbook,
-  generateReportRows,
+
   sanitizeSpreadsheetCell,
 } from "@/modules/reports/export";
 
@@ -52,7 +54,7 @@ describe("Increment 5: Reports & XLSX Export", () => {
       .returning();
     const [itRow] = await db
       .insert(items)
-      .values({ titleId: t.id, mediaId: m.id, label: "Ep 1", sort: 1 })
+      .values({ titleId: t.id, mediaId: m.id, label: "Ep 1", publishedAt: new Date(), sort: 1 })
       .returning();
 
     await db.insert(plays).values({ userId: u.id, itemId: itRow.id, activeMs: 30000 });
@@ -60,7 +62,7 @@ describe("Increment 5: Reports & XLSX Export", () => {
       .insert(progress)
       .values({ userId: u.id, itemId: itRow.id, lastPositionMs: 30000, mergedRanges: [[0, 30000]] });
 
-    const rows = await generateReportRows({ titleId: t.id });
+    const { rows } = await learningReport({ titleId: t.id });
     expect(rows.length).toBe(1);
     expect(rows[0].lifetimeCoveragePct).toBe(30);
 
@@ -71,5 +73,46 @@ describe("Increment 5: Reports & XLSX Export", () => {
     const dataRow = ws.getRow(2);
     expect(dataRow.getCell(1).numFmt).toBe("@");
     expect(String(dataRow.getCell(2).value)).toBe("'=HYPERLINK(\"http://evil\") Test");
+  });
+  it("separates course coverage, replays, local-day activity and unstarted grants", async () => {
+    const db = getDb();
+    const [u, waiting] = await db.insert(users).values([
+      { username: "learner", mobileE164: "+989120000001" },
+      { username: "waiting", mobileE164: "+989120000002" },
+      { username: "excluded", mobileE164: "+989120000003" },
+    ]).returning();
+    const [course] = await db.insert(titles).values({
+      title: "Training", slug: "training", kind: "course", publishedAt: new Date(),
+    }).returning();
+    await db.insert(grants).values([u, waiting].map(p => ({ titleId: course.id, userId: p.id })));
+    const files = await db.insert(media).values([100000, 300000, 900000].map((durationMs, i) => ({
+      relativePath: i + ".mp4", size: 10, mtime: 0, durationMs,
+    }))).returning();
+    const [episode] = await db.insert(items).values(files.map((file, i) => ({
+      titleId: course.id, mediaId: file.id, label: "=Video" + i, sort: i, publishedAt: i < 2 ? new Date() : null,
+    }))).returning();
+    const ids = { userId: u.id, itemId: episode.id };
+    await db.insert(progress).values({ ...ids, mergedRanges: [[0, 90000]] });
+    const start = new Date("2026-02-10T20:29:59Z");
+    await db.insert(plays).values([start, start, new Date(+start + 1000)].map(startedAt => ({
+      ...ids, activeMs: 60000, startedAt, lastAt: startedAt,
+    })));
+    await db.insert(sessions).values({ userId: u.id, createdAt: start, expiresAt: new Date(), tokenHash: "abc" });
+    const filter = { titleId: course.id, from: "2026-02-10", to: "2026-02-10" };
+    const report = await learningReport(filter);
+    expect(report.rows).toHaveLength(2);
+    expect(report.rows.find(r => r.userId === u.id)).toMatchObject({
+      lifetimeCoveragePct: 22.5, completed: 1, total: 2, playCount: 2, totalActiveMs: 120000, logins: 1,
+    });
+    expect((await learningReport({ ...filter, status: "waiting" })).rows[0].userId).toBe(waiting.id);
+    await Promise.all([recordPresence(u.id), recordPresence(u.id)]);
+    const { rows } = await learningReport({ titleId: course.id, ...ids });
+    expect(rows[0]).toMatchObject({ minutes: 1, days: 1, status: "complete", playCount: 3 });
+    expect(rows[0].details[0].pct).toBe(90);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await buildReportsWorkbook(rows) as unknown as ArrayBuffer);
+    expect(wb.worksheets[1].getCell("D2").value).toBe("'=Video0");
+    expect(filters.safeParse({ from: "2026-02-30" }).success).toBe(false);
+    expect(filters.safeParse({ ...filter, to: "2026-01-01" }).success).toBe(false);
   });
 });

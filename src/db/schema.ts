@@ -234,3 +234,11 @@ export const settings = pgTable("settings", {
   heroTitleId: uuid("hero_title_id").references(() => titles.id, { onDelete: "set null" }),
   localeDefault: text("locale_default").notNull().default("fa"),
 });
+
+// Aggregate presence per employee/day. Concurrent tabs share the same minute.
+export const presence = pgTable("presence", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  day: text("day").notNull(),
+  minutes: integer("minutes").notNull().default(1),
+  lastMinute: timestamp("last_minute", { withTimezone: true }).notNull(),
+}, t => [uniqueIndex("presence_user_day_idx").on(t.userId, t.day)]);

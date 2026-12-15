@@ -1,3 +1,4 @@
+import { Presence } from "@/components/Presence";
 import type { Metadata } from "next";
 import { brandStyles } from "@/lib/appearance";
 import { getSiteAppearance } from "@/lib/site-appearance";
@@ -24,7 +25,10 @@ export default async function RootLayout({
       className={isDark ? "dark" : ""}
       style={accentColor ? brandStyles(accentColor) : undefined}
     >
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <Presence />
+        {children}
+      </body>
     </html>
   );
 }
