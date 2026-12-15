@@ -25,10 +25,12 @@ async function handlePlay(request: Request, itemId: string): Promise<NextRespons
       item: items,
       title: titles,
       media: media,
+      grantId: grants.id,
     })
     .from(items)
     .innerJoin(titles, eq(items.titleId, titles.id))
     .innerJoin(media, eq(items.mediaId, media.id))
+    .leftJoin(grants, and(eq(grants.titleId, titles.id), eq(grants.userId, auth.user.id)))
     .where(eq(items.id, itemId))
     .limit(1);
 
@@ -46,15 +48,7 @@ async function handlePlay(request: Request, itemId: string): Promise<NextRespons
     return privateJson({ error: "Not found" }, 404);
   }
 
-  let hasGrant = false;
-  if (row.title.accessMode === "selected" && auth.user.role !== "admin") {
-    const [grant] = await db
-      .select({ id: grants.id })
-      .from(grants)
-      .where(and(eq(grants.userId, auth.user.id), eq(grants.titleId, row.title.id)))
-      .limit(1);
-    hasGrant = Boolean(grant);
-  }
+  const hasGrant = Boolean(row.grantId);
 
   if (!canAccessTitle(auth.user, row.title, hasGrant)) {
     return privateJson({ error: "Not found" }, 404);

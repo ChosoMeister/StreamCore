@@ -14,6 +14,7 @@ const configSchema = z
     OTP_HMAC_SECRET: z.string().min(16, "OTP_HMAC_SECRET must be at least 16 chars"),
     SESSION_SECRET: z.string().min(16, "SESSION_SECRET must be at least 16 chars"),
     REPORT_TIMEZONE: z.string().min(1).default("Asia/Tehran"),
+    DB_POOL_MAX: z.coerce.number().int().min(5).max(200).default(30),
   })
   .superRefine((val, ctx) => {
     if (val.NODE_ENV === "production" && val.SMS_PROVIDER === "fake") {

@@ -31,25 +31,18 @@ export async function POST(
 
   const db = getDb();
   const [playRow] = await db
-    .select({ play: plays, item: items, title: titles, media: media })
+    .select({ play: plays, item: items, title: titles, media: media, grantId: grants.id })
     .from(plays)
     .innerJoin(items, eq(plays.itemId, items.id))
     .innerJoin(titles, eq(items.titleId, titles.id))
     .innerJoin(media, eq(items.mediaId, media.id))
+    .leftJoin(grants, and(eq(grants.titleId, titles.id), eq(grants.userId, auth.user.id)))
     .where(and(eq(plays.id, playId), eq(plays.userId, auth.user.id)))
     .limit(1);
 
   if (!playRow) return privateJson({ error: "Not found" }, 404);
 
-  let hasGrant = false;
-  if (playRow.title.accessMode === "selected" && auth.user.role !== "admin") {
-    const [g] = await db
-      .select({ id: grants.id })
-      .from(grants)
-      .where(and(eq(grants.userId, auth.user.id), eq(grants.titleId, playRow.title.id)))
-      .limit(1);
-    hasGrant = Boolean(g);
-  }
+  const hasGrant = Boolean(playRow.grantId);
   if (!canAccessTitle(auth.user, playRow.title, hasGrant)) {
     return privateJson({ error: "Not found" }, 404);
   }
@@ -77,6 +70,7 @@ export async function POST(
       .select()
       .from(progress)
       .where(and(eq(progress.userId, auth.user.id), eq(progress.itemId, playRow.item.id)))
+      .for("update")
       .limit(1);
 
     const nextRanges = mergeIntervals(

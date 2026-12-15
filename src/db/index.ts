@@ -11,7 +11,9 @@ export function getPool(): Pool {
     const config = getConfig();
     pool = new Pool({
       connectionString: config.DATABASE_URL,
-      max: 10,
+      max: config.DB_POOL_MAX,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000,
     });
   }
   return pool;
