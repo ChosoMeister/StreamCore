@@ -10,6 +10,7 @@ const configSchema = z
     SMS_PROVIDER: z.enum(["kavenegar", "fake"]).default("kavenegar"),
     KAVENEGAR_API_KEY: z.string().optional().default(""),
     KAVENEGAR_TEMPLATE: z.string().optional().default(""),
+    KAVENEGAR_SENDER_NUMBER: z.string().optional().default(""),
     SMS_DAILY_BUDGET: z.coerce.number().int().positive().default(1000),
     OTP_HMAC_SECRET: z.string().min(16, "OTP_HMAC_SECRET must be at least 16 chars"),
     OTP_HMAC_SECRET_PREV: z.string().min(16).optional(),
@@ -33,11 +34,11 @@ const configSchema = z
           message: "KAVENEGAR_API_KEY is required when SMS_PROVIDER=kavenegar",
         });
       }
-      if (!val.KAVENEGAR_TEMPLATE) {
+      if (!val.KAVENEGAR_TEMPLATE && !val.KAVENEGAR_SENDER_NUMBER) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["KAVENEGAR_TEMPLATE"],
-          message: "KAVENEGAR_TEMPLATE is required when SMS_PROVIDER=kavenegar",
+          message: "KAVENEGAR_TEMPLATE or KAVENEGAR_SENDER_NUMBER is required when SMS_PROVIDER=kavenegar",
         });
       }
     }

@@ -46,14 +46,23 @@ export async function sendOtpSms(mobileE164: string, code: string): Promise<SmsS
     return { ok: true };
   }
 
-  // Kavenegar VerifyLookup HTTPS API
+  // Kavenegar VerifyLookup or direct sms/send HTTPS API
   // Redact API key and OTP code from any logs
-  const url = new URL(
-    `https://api.kavenegar.com/v1/${encodeURIComponent(config.KAVENEGAR_API_KEY)}/verify/lookup.json`
-  );
+  const url = config.KAVENEGAR_TEMPLATE
+    ? new URL(
+        `https://api.kavenegar.com/v1/${encodeURIComponent(config.KAVENEGAR_API_KEY)}/verify/lookup.json`
+      )
+    : new URL(
+        `https://api.kavenegar.com/v1/${encodeURIComponent(config.KAVENEGAR_API_KEY)}/sms/send.json`
+      );
   url.searchParams.set("receptor", mobileE164);
-  url.searchParams.set("token", code);
-  url.searchParams.set("template", config.KAVENEGAR_TEMPLATE);
+  if (config.KAVENEGAR_TEMPLATE) {
+    url.searchParams.set("token", code);
+    url.searchParams.set("template", config.KAVENEGAR_TEMPLATE);
+  } else {
+    url.searchParams.set("sender", config.KAVENEGAR_SENDER_NUMBER);
+    url.searchParams.set("message", `کد ورود شما: ${code}`);
+  }
 
   try {
     const controller = new AbortController();
