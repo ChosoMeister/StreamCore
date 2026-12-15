@@ -5,12 +5,12 @@ import { getDb } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { getConfig } from "@/lib/config";
 
-export const SESSION_COOKIE_NAME = "sc_session";
-const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
+import { hashSessionToken, SESSION_COOKIE_NAME } from "./session-token";
 
-export function hashSessionToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
+export { hashSessionToken, SESSION_COOKIE_NAME } from "./session-token";
+export { verifyCsrfOrigin } from "./csrf";
+
+const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 
 export async function createSession(userId: string): Promise<{ token: string; expiresAt: Date }> {
   const db = getDb();
@@ -95,33 +95,4 @@ export function sanitizeReturnTo(raw: string | null | undefined): string {
     return "/";
   }
   return trimmed;
-}
-
-/**
- * CSRF check for state-changing requests: verifies Origin or Referer matches APP_ORIGIN.
- */
-export function verifyCsrfOrigin(request: Request): boolean {
-  const config = getConfig();
-  const expectedOrigin = new URL(config.APP_ORIGIN).origin;
-  const allowedOrigins = new Set([expectedOrigin]);
-  if (config.NODE_ENV === "development") {
-    allowedOrigins.add("http://localhost:3000");
-    allowedOrigins.add("http://localhost:8080");
-    allowedOrigins.add("http://127.0.0.1:3000");
-    allowedOrigins.add("http://127.0.0.1:8080");
-  }
-
-  const origin = request.headers.get("origin");
-  if (origin) {
-    return allowedOrigins.has(origin);
-  }
-  const referer = request.headers.get("referer");
-  if (referer) {
-    try {
-      return allowedOrigins.has(new URL(referer).origin);
-    } catch {
-      return false;
-    }
-  }
-  return false;
 }

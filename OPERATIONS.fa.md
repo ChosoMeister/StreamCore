@@ -6,7 +6,9 @@
 
 ۳. مسیر داخل کانتینر برنامه را فقط‌خواندنی mount کنید. پایگاه داده روی شبکه داخلی بماند. متغیرهای DATABASE_URL، APP_ORIGIN، MEDIA_ROOT، KAVENEGAR_API_KEY، KAVENEGAR_TEMPLATE، OTP_HMAC_SECRET و SESSION_SECRET از محیط امن تأمین شوند. فایل نمونه خالی از اسرار باشد. فقط برای توسعه و تست از ارسال‌کننده ساختگی استفاده شود. نام قالب و کلید واقعی برای آزمون پیامک لازم است.
 
-۴. نمونه زیر بخشی از server موجود است. مسیر alias از دید پردازش Nginx است. هدر X-Accel-Redirect باید توسط همان Nginx که به دیسک دسترسی دارد پردازش شود.
+۴. فایل `nginx/streamcore-upstream.conf` را در بلوک `http` و فایل `nginx/streamcore.conf` را در بلوک `server` بارگذاری کنید. Compose تولیدی دو نمونهٔ برنامه را روی پورت‌های محلی ۳۰۰۰ و ۳۰۰۱ منتشر می‌کند. اگر استقرار فقط یک نمونه دارد، همان نشانی را در upstream بگذارید. سقف `DB_POOL_MAX` برای هر نمونه است. جمع این سقف‌ها و سهم اتصال‌های مدیریت باید از `max_connections` دیتابیس کمتر بماند.
+
+مسیر alias از دید پردازش Nginx است. هدر X-Accel-Redirect باید توسط همان Nginx که به دیسک دسترسی دارد پردازش شود. نمونهٔ زیر بخشی از بلوک `server` است.
 
     location ^~ /_private_media/ {
         internal;

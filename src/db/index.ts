@@ -3,34 +3,37 @@ import { Pool } from "pg";
 import * as schema from "./schema";
 import { getConfig } from "../lib/config";
 
-let pool: Pool | null = null;
-let dbInstance: NodePgDatabase<typeof schema> | null = null;
+// Next bundles the App Router and Pages API separately in one Node process.
+const processDb = globalThis as typeof globalThis & { streamCorePool?: Pool };
+let dbInstance: { pool: Pool; db: DbClient } | undefined;
 
 export function getPool(): Pool {
-  if (!pool) {
+  if (!processDb.streamCorePool) {
     const config = getConfig();
-    pool = new Pool({
+    processDb.streamCorePool = new Pool({
       connectionString: config.DATABASE_URL,
       max: config.DB_POOL_MAX,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
     });
   }
-  return pool;
+  return processDb.streamCorePool;
 }
 
 export function getDb(): NodePgDatabase<typeof schema> {
-  if (!dbInstance) {
-    dbInstance = drizzle(getPool(), { schema });
+  const pool = getPool();
+  if (dbInstance?.pool !== pool) {
+    dbInstance = { pool, db: drizzle(pool, { schema }) };
   }
-  return dbInstance;
+  return dbInstance.db;
 }
 
 export async function closeDb(): Promise<void> {
+  const pool = processDb.streamCorePool;
   if (pool) {
+    delete processDb.streamCorePool;
+    dbInstance = undefined;
     await pool.end();
-    pool = null;
-    dbInstance = null;
   }
 }
 
