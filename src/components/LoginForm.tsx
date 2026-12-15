@@ -13,7 +13,7 @@ type LoginError = { field?: FieldName; message: string };
 
 export function LoginForm({ locale }: { locale: Locale }) {
   const router = useRouter();
-  const returnTo = useSearchParams().get("returnTo") || "/";
+  const returnTo = useSearchParams()?.get("returnTo") || "/";
   const t = getMessages(locale);
   const number = new Intl.NumberFormat(locale);
   const [step, setStep] = useState<Step>("mobile");

@@ -39,10 +39,10 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
   const t = getMessages(locale);
   const numbers = new Intl.NumberFormat(locale);
   const percentages = new Intl.NumberFormat(locale, { style: "percent" });
-  const params = useParams<{ slug: string }>();
+  const slug = useParams<{ slug: string }>()?.slug;
   const searchParams = useSearchParams();
   const router = useRouter();
-  const episodeParam = searchParams.get("episode");
+  const episodeParam = searchParams?.get("episode");
 
   const [data, setData] = useState<TitleDetail | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -52,13 +52,14 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set());
 
   useEffect(() => {
+    if (!slug) return;
     const controller = new AbortController();
-    fetch(`/api/titles/${params.slug}`, { signal: controller.signal })
+    fetch(`/api/titles/${slug}`, { signal: controller.signal })
       .then(async (res) => {
         if (res.status === 401) {
           if (!controller.signal.aborted) {
             const route = kind === "course" ? "course" : "watch";
-            const destination = `/${route}/${params.slug}${episodeParam ? `?episode=${encodeURIComponent(episodeParam)}` : ""}`;
+            const destination = `/${route}/${slug}${episodeParam ? `?episode=${encodeURIComponent(episodeParam)}` : ""}`;
             router.push(`/login?returnTo=${encodeURIComponent(destination)}`);
           }
           return null;
@@ -86,7 +87,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
         if (!controller.signal.aborted) setLoadFailed(true);
       });
     return () => controller.abort();
-  }, [params.slug, kind, router]);
+  }, [slug, kind, router]);
 
   if (loadFailed) {
     return (
@@ -107,10 +108,11 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
   const currentItem = currentIdx >= 0 ? data.items[currentIdx] : data.items[0];
 
   function selectEpisode(episode: TitleDetail["items"][number]) {
+    if (!slug) return;
     setActiveId(episode.id);
     const chapterId = episode.chapterId;
     if (chapterId) setOpenChapters((previous) => new Set(previous).add(chapterId));
-    const base = kind === "course" ? `/course/${params.slug}` : `/watch/${params.slug}`;
+    const base = kind === "course" ? `/course/${slug}` : `/watch/${slug}`;
     router.replace(`${base}?episode=${encodeURIComponent(episode.id)}`, { scroll: false });
   }
 
