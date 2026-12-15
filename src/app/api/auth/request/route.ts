@@ -1,0 +1,48 @@
+import { z } from "zod";
+import { normalizeIranMobile } from "@/modules/auth/mobile";
+import { requestOtp } from "@/modules/auth/otp";
+import { getClientIp, privateJson, requireCsrf } from "@/lib/http";
+
+const requestSchema = z.object({
+  mobile: z.string().min(1).max(32),
+});
+
+export async function POST(request: Request) {
+  const csrfError = requireCsrf(request);
+  if (csrfError) return csrfError;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return privateJson({ error: "Invalid JSON" }, 400);
+  }
+
+  const parsed = requestSchema.safeParse(body);
+  if (!parsed.success) {
+    return privateJson({ error: "Invalid mobile number" }, 400);
+  }
+
+  const mobileE164 = normalizeIranMobile(parsed.data.mobile);
+  if (!mobileE164) {
+    return privateJson({ error: "Invalid Iranian mobile number" }, 400);
+  }
+
+  const clientIp = getClientIp(request);
+  const result = await requestOtp(mobileE164, clientIp);
+
+  if (!result.ok) {
+    if (result.reason === "resend_wait") {
+      return privateJson(
+        { error: "Please wait before requesting a new code", retryAfterSec: result.retryAfterSec },
+        429
+      );
+    }
+    if (result.reason === "rate_limited" || result.reason === "budget_exceeded") {
+      return privateJson({ error: "Too many requests" }, 429);
+    }
+    return privateJson({ error: "Failed to send verification code" }, 502);
+  }
+
+  return privateJson({ ok: true });
+}
