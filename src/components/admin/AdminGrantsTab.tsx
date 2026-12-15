@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Field } from "@/components/ui/Field";
 
 interface OptionItem {
   id: string;
@@ -78,23 +79,25 @@ export function AdminGrantsTab() {
   return (
     <div className="space-y-4">
       <form onSubmit={handleGrant} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-        <div>
-          <label className="block text-xs mb-1">دوره / ویدیو</label>
-          <select value={selectedTitleId} onChange={(e) => setSelectedTitleId(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm">
-            {titles.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs mb-1">کاربر</label>
-          <select value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm">
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>{u.label}</option>
-            ))}
-          </select>
-        </div>
-        <button type="submit" className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium">
+        <Field label="دوره / ویدیو">
+          {(control) => (
+            <select {...control} value={selectedTitleId} onChange={(e) => setSelectedTitleId(e.target.value)}>
+              {titles.map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="کاربر">
+          {(control) => (
+            <select {...control} value={selectedUserId} onChange={(e) => setSelectedUserId(e.target.value)}>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>{u.label}</option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <button type="submit" className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium">
           اعطای دسترسی
         </button>
       </form>

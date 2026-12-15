@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TextField } from "@/components/ui/Field";
 
 interface ReportRow {
   userId: string;
@@ -42,21 +43,15 @@ export function AdminReportsTab() {
     <div className="space-y-4">
       <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap gap-3 items-end justify-between">
         <div className="flex flex-wrap gap-3 items-end">
-          <div>
-            <label className="block text-xs mb-1">از تاریخ</label>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs mb-1">تا تاریخ</label>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm" />
-          </div>
+          <TextField label="از تاریخ" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <TextField label="تا تاریخ" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           <button type="button" onClick={load} className="rounded-lg border border-[var(--border)] px-4 py-1.5 text-sm">
             اعمال فیلتر
           </button>
         </div>
         <a
           href={`/api/admin/reports.xlsx?${xlsxParams.toString()}`}
-          className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium"
+          className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium"
         >
           دانلود خروجی XLSX
         </a>

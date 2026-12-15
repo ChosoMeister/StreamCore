@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
-import { requestOtp } from "@/modules/auth/otp";
+import { OTP_RESEND_DELAY_SECONDS, requestOtp } from "@/modules/auth/otp";
 import { getClientIp, privateJson, requireCsrf } from "@/lib/http";
 
 const requestSchema = z.object({
@@ -44,5 +44,5 @@ export async function POST(request: Request) {
     return privateJson({ error: "Failed to send verification code" }, 502);
   }
 
-  return privateJson({ ok: true });
+  return privateJson({ ok: true, retryAfterSec: OTP_RESEND_DELAY_SECONDS });
 }

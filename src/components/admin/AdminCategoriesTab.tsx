@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { StatusMessage } from "@/components/ui/StatusMessage";
+import { TextField } from "@/components/ui/Field";
 
 interface Category {
   id: string;
@@ -56,17 +58,11 @@ export function AdminCategoriesTab() {
 
   return (
     <div className="space-y-4">
-      {err && <div className="rounded-lg border border-red-400/50 bg-red-500/10 px-4 py-2 text-sm text-red-500">{err}</div>}
+      {err && <StatusMessage tone="error">{err}</StatusMessage>}
       <form onSubmit={handleAdd} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 flex flex-wrap gap-3 items-end">
-        <div className="flex-1 min-w-48">
-          <label className="block text-xs mb-1">نام دسته‌بندی</label>
-          <input required value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <div className="w-28">
-          <label className="block text-xs mb-1">ترتیب</label>
-          <input type="number" value={sort} onChange={(e) => setSort(Number(e.target.value))} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm" />
-        </div>
-        <button type="submit" className="rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] px-4 py-2 text-sm font-medium">
+        <TextField className="flex-1 min-w-48" label="نام دسته‌بندی" required value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField className="w-28" label="ترتیب" type="number" value={sort} onChange={(e) => setSort(Number(e.target.value))} />
+        <button type="submit" className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium">
           افزودن
         </button>
       </form>
