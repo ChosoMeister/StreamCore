@@ -6,7 +6,7 @@ import ExcelJS from "exceljs";
 import { eq } from "drizzle-orm";
 import { setupTestEnv, resetTestDatabase } from "./helpers/test-env";
 import { closeDb, getDb } from "@/db";
-import { chapters, items, media, progress, titles, users } from "@/db/schema";
+import { items, media, progress, titles, users } from "@/db/schema";
 import { scanCourseFolder, scanSinglesFolder, commitImport } from "@/modules/import/scanner";
 import { previewUsersExcel, commitUsersExcel } from "@/modules/admin/excel-users";
 

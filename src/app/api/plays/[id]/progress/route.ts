@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { grants, items, media, plays, progress, titles } from "@/db/schema";
 import { canAccessTitle } from "@/modules/access/policy";
@@ -56,46 +56,59 @@ export async function POST(
   const clampedStart = Math.min(parsed.data.intervalStartMs, maxDuration);
   const clampedEnd = Math.min(parsed.data.intervalEndMs, maxDuration);
 
-  await db.transaction(async (tx) => {
-    await tx
+  const applied = await db.transaction(async (tx) => {
+    const [updatedPlay] = await tx
       .update(plays)
       .set({
         lastSeq: parsed.data.seq,
         lastAt: new Date(),
         activeMs: sql`${plays.activeMs} + ${parsed.data.activeDeltaMs}`,
       })
-      .where(eq(plays.id, playId));
+      .where(and(eq(plays.id, playId), lt(plays.lastSeq, parsed.data.seq)))
+      .returning({ id: plays.id });
 
-    const [existingProg] = await tx
-      .select()
-      .from(progress)
-      .where(and(eq(progress.userId, auth.user.id), eq(progress.itemId, playRow.item.id)))
-      .for("update")
-      .limit(1);
+    if (!updatedPlay) return false;
 
-    const nextRanges = mergeIntervals(
-      existingProg?.mergedRanges ?? [],
-      [clampedStart, clampedEnd]
-    );
+    const userId = auth.user.id;
+    const itemId = playRow.item.id;
+    const position = Math.min(parsed.data.positionMs, maxDuration);
+    const interval: [number, number] = [clampedStart, clampedEnd];
+    const readProgressForUpdate = async () => {
+      const [row] = await tx
+        .select()
+        .from(progress)
+        .where(and(eq(progress.userId, userId), eq(progress.itemId, itemId)))
+        .for("update")
+        .limit(1);
+      return row;
+    };
 
-    if (existingProg) {
-      await tx
-        .update(progress)
-        .set({
-          lastPositionMs: Math.min(parsed.data.positionMs, maxDuration),
-          mergedRanges: nextRanges,
-          updatedAt: new Date(),
-        })
-        .where(eq(progress.id, existingProg.id));
-    } else {
-      await tx.insert(progress).values({
-        userId: auth.user.id,
-        itemId: playRow.item.id,
-        lastPositionMs: Math.min(parsed.data.positionMs, maxDuration),
-        mergedRanges: nextRanges,
-      });
+    let existing = await readProgressForUpdate();
+    if (!existing) {
+      const [created] = await tx.insert(progress).values({
+        userId,
+        itemId,
+        lastPositionMs: position,
+        mergedRanges: mergeIntervals([], interval),
+      }).onConflictDoNothing({ target: [progress.userId, progress.itemId] })
+        .returning({ id: progress.id });
+
+      if (created) return true;
+      // A different play for the same viewer created the row while we were waiting.
+      existing = await readProgressForUpdate();
+      if (!existing) throw new Error("Progress row disappeared during update");
     }
+
+    await tx.update(progress).set({
+      lastPositionMs: position,
+      mergedRanges: mergeIntervals(existing.mergedRanges, interval),
+      updatedAt: new Date(),
+    }).where(eq(progress.id, existing.id));
+
+    return true;
   });
 
-  return privateJson({ ok: true });
+  return applied
+    ? privateJson({ ok: true })
+    : privateJson({ error: "Out-of-order sequence" }, 409);
 }
