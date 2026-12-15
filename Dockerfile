@@ -1,15 +1,17 @@
 FROM node:22-alpine AS base
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
-RUN apk add --no-cache ffmpeg
+RUN --mount=type=secret,id=proxy_ca \
+    if [ -s /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca; fi; \
+    apk add --no-cache ffmpeg
 
-FROM base AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=proxy_ca \
+    if [ -s /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; \
+    export NODE_USE_ENV_PROXY=1; \
+    corepack enable && corepack install --global pnpm@10.34.9 && pnpm install --frozen-lockfile
 
-FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+FROM deps AS builder
 COPY . .
 RUN mkdir -p public && pnpm build
 

@@ -25,11 +25,13 @@ services:
       db:
         condition: service_healthy
     env_file:
-      - .env
+      - ${STREAMCORE_ENV_FILE:-.env}
     environment:
       NODE_ENV: production
       DB_POOL_MAX: ${DB_POOL_MAX:-15}
       KEEP_ALIVE_TIMEOUT: "35000"
+      MEDIA_ROOT: /srv/streamcore/media
+      BRAND_ASSETS_ROOT: /srv/streamcore/assets
     ports:
       - "127.0.0.1:3000-3001:3000"
     deploy:
