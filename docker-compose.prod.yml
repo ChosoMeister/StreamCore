@@ -28,8 +28,12 @@ services:
       - .env
     environment:
       NODE_ENV: production
+      DB_POOL_MAX: ${DB_POOL_MAX:-15}
+      KEEP_ALIVE_TIMEOUT: "35000"
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3000-3001:3000"
+    deploy:
+      replicas: 2
     volumes:
       - ${MEDIA_ROOT:-/srv/streamcore/media}:/srv/streamcore/media:ro
       - ${BRAND_ASSETS_ROOT:-/srv/streamcore/assets}:/srv/streamcore/assets
