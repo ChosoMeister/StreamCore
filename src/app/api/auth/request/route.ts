@@ -2,6 +2,7 @@ import { z } from "zod";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
 import { OTP_RESEND_DELAY_SECONDS, requestOtp } from "@/modules/auth/otp";
 import { getClientIp, privateJson, requireCsrf } from "@/lib/http";
+import { logSecurityEvent } from "@/lib/audit-log";
 
 const requestSchema = z.object({
   mobile: z.string().min(1).max(32),
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
   const result = await requestOtp(mobileE164, clientIp);
 
   if (!result.ok) {
+    logSecurityEvent("auth.otp_request_denied", { clientIp, reason: result.reason });
     if (result.reason === "resend_wait") {
       return privateJson(
         { error: "Please wait before requesting a new code", retryAfterSec: result.retryAfterSec },
@@ -44,5 +46,6 @@ export async function POST(request: Request) {
     return privateJson({ error: "Failed to send verification code" }, 502);
   }
 
+  logSecurityEvent("auth.otp_requested", { clientIp });
   return privateJson({ ok: true, retryAfterSec: OTP_RESEND_DELAY_SECONDS });
 }

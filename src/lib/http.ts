@@ -11,12 +11,13 @@ export function privateJson<T>(data: T, status = 200): NextResponse<T> {
 }
 
 export function getClientIp(request: Request): string {
-  const xff = request.headers.get("x-forwarded-for");
-  if (xff) {
-    return xff.split(",")[0].trim();
-  }
   const realIp = request.headers.get("x-real-ip");
   if (realIp) return realIp.trim();
+  const xff = request.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   return "127.0.0.1";
 }
 

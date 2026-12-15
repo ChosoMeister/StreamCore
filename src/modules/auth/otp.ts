@@ -15,10 +15,10 @@ export function generateOtpCode(): string {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-export function hashOtpCode(mobileE164: string, code: string): string {
+export function hashOtpCode(mobileE164: string, code: string, secret?: string): string {
   const { OTP_HMAC_SECRET } = getConfig();
   return crypto
-    .createHmac("sha256", OTP_HMAC_SECRET)
+    .createHmac("sha256", secret ?? OTP_HMAC_SECRET)
     .update(`${mobileE164}:${code}`)
     .digest("hex");
 }

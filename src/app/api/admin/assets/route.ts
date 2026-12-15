@@ -29,11 +29,18 @@ export async function POST(request: Request) {
     return privateJson({ error: "Image too large (max 5MB)" }, 400);
   }
 
+  const buf = Buffer.from(await file.arrayBuffer());
+  const isPng = ext === "png" && buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const isJpg = ext === "jpg" && buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isWebp = ext === "webp" && buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
+  if (!isPng && !isJpg && !isWebp) {
+    return privateJson({ error: "Invalid image file signature" }, 400);
+  }
+
   const config = getConfig();
   await fs.mkdir(config.BRAND_ASSETS_ROOT, { recursive: true });
   const key = `${crypto.randomUUID()}.${ext}`;
   const dest = path.join(config.BRAND_ASSETS_ROOT, key);
-  const buf = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(dest, buf);
 
   return privateJson({ key }, 201);

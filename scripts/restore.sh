@@ -13,8 +13,21 @@ if [[ -z "${DATABASE_URL:-}" ]]; then
   exit 1
 fi
 
+if [[ -f "$BACKUP_DIR/SHA256SUMS" ]]; then
+  echo "Verifying backup integrity..."
+  (cd "$BACKUP_DIR" && (sha256sum -c SHA256SUMS 2>/dev/null || shasum -a 256 -c SHA256SUMS))
+fi
+
 echo "Restoring PostgreSQL database..."
-pg_restore --clean --if-exists --dbname="$DATABASE_URL" "$BACKUP_DIR/db.dump"
+if [[ -f "$BACKUP_DIR/db.dump.enc" ]]; then
+  if [[ -z "${BACKUP_PASSPHRASE:-}" ]]; then
+    echo "ERROR: BACKUP_PASSPHRASE is required to decrypt db.dump.enc" >&2
+    exit 1
+  fi
+  openssl enc -d -aes-256-cbc -pbkdf2 -in "$BACKUP_DIR/db.dump.enc" -pass env:BACKUP_PASSPHRASE | pg_restore --clean --if-exists --dbname="$DATABASE_URL"
+else
+  pg_restore --clean --if-exists --dbname="$DATABASE_URL" "$BACKUP_DIR/db.dump"
+fi
 
 if [[ -f "$BACKUP_DIR/assets.tar.gz" ]]; then
   echo "Restoring brand assets..."

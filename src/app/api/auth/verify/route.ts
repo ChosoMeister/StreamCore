@@ -2,7 +2,8 @@ import { z } from "zod";
 import { normalizeDigits, normalizeIranMobile } from "@/modules/auth/mobile";
 import { verifyOtp } from "@/modules/auth/otp";
 import { createSession, sanitizeReturnTo, setSessionCookie } from "@/modules/auth/session";
-import { privateJson, requireCsrf } from "@/lib/http";
+import { getClientIp, privateJson, requireCsrf } from "@/lib/http";
+import { logSecurityEvent } from "@/lib/audit-log";
 
 const verifySchema = z.object({
   mobile: z.string().min(1).max(32),
@@ -35,9 +36,7 @@ export async function POST(request: Request) {
   const result = await verifyOtp(mobileE164, normalizedCode);
 
   if (!result.ok) {
-    if (result.reason === "suspended") {
-      return privateJson({ error: "Account is suspended" }, 403);
-    }
+    logSecurityEvent("auth.otp_verify_failed", { clientIp: getClientIp(request), reason: result.reason });
     if (result.reason === "too_many_attempts") {
       return privateJson({ error: "Too many attempts" }, 429);
     }
@@ -46,6 +45,7 @@ export async function POST(request: Request) {
 
   const { token, expiresAt } = await createSession(result.user.id);
   await setSessionCookie(token, expiresAt);
+  logSecurityEvent("auth.login_success", { clientIp: getClientIp(request), userId: result.user.id, role: result.user.role });
 
   return privateJson({
     ok: true,

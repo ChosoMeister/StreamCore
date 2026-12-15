@@ -12,6 +12,7 @@ const configSchema = z
     KAVENEGAR_TEMPLATE: z.string().optional().default(""),
     SMS_DAILY_BUDGET: z.coerce.number().int().positive().default(1000),
     OTP_HMAC_SECRET: z.string().min(16, "OTP_HMAC_SECRET must be at least 16 chars"),
+    OTP_HMAC_SECRET_PREV: z.string().min(16).optional(),
     SESSION_SECRET: z.string().min(16, "SESSION_SECRET must be at least 16 chars"),
     REPORT_TIMEZONE: z.string().min(1).default("Asia/Tehran"),
     DB_POOL_MAX: z.coerce.number().int().min(5).max(200).default(30),
