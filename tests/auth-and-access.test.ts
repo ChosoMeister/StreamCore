@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { setupTestEnv, resetTestDatabase } from "./helpers/test-env";
 import { closeDb, getDb } from "@/db";
-import { otpChallenges, users } from "@/db/schema";
+import { otpChallenges } from "@/db/schema";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
 import { requestOtp, verifyOtp, OTP_MAX_ATTEMPTS } from "@/modules/auth/otp";
 import { clearFakeSmsOutbox, getLastFakeSms, setFakeSmsFailure } from "@/modules/auth/sms";

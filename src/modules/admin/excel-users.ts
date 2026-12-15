@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { grants, titles, users } from "@/db/schema";
 import { normalizeIranMobile } from "@/modules/auth/mobile";

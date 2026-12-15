@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { otpChallenges, rateLimits, users } from "@/db/schema";
+import { otpChallenges, users } from "@/db/schema";
 import { getConfig } from "@/lib/config";
 import { sendOtpSms } from "./sms";
 

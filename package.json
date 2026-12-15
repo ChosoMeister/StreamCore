@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
@@ -30,6 +30,7 @@
     "zod": "3.25.32"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "3.3.7",
     "@tailwindcss/postcss": "4.1.8",
     "@types/node": "22.15.29",
     "@types/pg": "8.15.2",
@@ -37,6 +38,8 @@
     "@types/react-dom": "19.1.5",
     "@vitejs/plugin-react": "4.5.1",
     "drizzle-kit": "0.31.1",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.3.3",
     "tailwindcss": "4.1.8",
     "tsx": "4.19.4",
     "typescript": "5.8.3",
