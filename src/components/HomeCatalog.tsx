@@ -69,6 +69,7 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
   const [attempt, setAttempt] = useState(0);
   const [pendingFavorites, setPendingFavorites] = useState<Set<string>>(() => new Set());
   const [favoriteError, setFavoriteError] = useState(false);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const search = query.trim();
   const requestKey = `${attempt}:${search}`;
   const loading = result?.key !== requestKey;
@@ -163,7 +164,7 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
                       <img
                         src={`/api/assets/${item.coverKey}`}
                         alt=""
-                        loading="lazy" className="h-full w-full object-cover group-hover:scale-105 transition duration-500 ease-out"
+                        loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-105 transition duration-500 ease-out"
                       />
                     ) : (
                       <div className="cover-art flex h-full w-full flex-col items-center justify-center gap-2 text-white">
@@ -252,6 +253,24 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
             />
           </div>
           <div className="catalog-tools flex items-center text-sm">
+            <button
+              type="button"
+              onClick={() => setShowFavoritesOnly((prev) => !prev)}
+              aria-pressed={showFavoritesOnly}
+              className={`rounded-xl border px-2.5 py-1.5 flex items-center gap-1.5 transition ${
+                showFavoritesOnly
+                  ? "border-[var(--primary)] bg-[var(--primary)]/15 text-[var(--primary)]"
+                  : "border-[var(--border)] hover:bg-[var(--card)]"
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${showFavoritesOnly ? "fill-current" : ""}`} />
+              <span className="sr-only lg:not-sr-only">{t.favorites}</span>
+              {data && (
+                <span className="rounded-full bg-[var(--card)] px-1.5 py-0.5 text-xs">
+                  {countFormat.format(data.favorites.length)}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               onClick={toggleTheme}
@@ -353,6 +372,14 @@ export function HomeCatalog({ isAdmin, locale }: { isAdmin: boolean; locale: Loc
               <StatusMessage announce={false}>{t.noResults}</StatusMessage>
               <Button variant="secondary" onClick={() => setQuery("")}>{t.clearSearch}</Button>
             </div>
+          )
+        ) : showFavoritesOnly ? (
+          data.favorites.length > 0 ? (
+            renderRow(t.favorites, data.favorites)
+          ) : (
+            <StatusMessage announce={false} className="p-8 text-center">
+              {locale === "fa" ? "هنوز موردی به علاقه‌مندی‌ها اضافه نشده است." : "No favorites yet."}
+            </StatusMessage>
           )
         ) : !hasAnyContent ? (
           <StatusMessage announce={false} className="p-8 text-center">{t.emptyCatalog}</StatusMessage>

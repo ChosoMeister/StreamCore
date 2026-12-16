@@ -47,6 +47,17 @@ export async function GET(
   }
 
   const config = getConfig();
+  const etag = `"${key}"`;
+  if (_request.headers.get("if-none-match") === etag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: {
+        ETag: etag,
+        "Cache-Control": "private, max-age=86400, immutable",
+      },
+    });
+  }
+
   const filePath = path.join(config.BRAND_ASSETS_ROOT, key);
   try {
     const buf = await fs.readFile(filePath);
@@ -55,7 +66,8 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": MIME_BY_EXT[ext] ?? "application/octet-stream",
-        "Cache-Control": "private, no-store",
+        "Cache-Control": "private, max-age=86400, immutable",
+        ETag: etag,
       },
     });
   } catch {

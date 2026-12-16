@@ -33,6 +33,7 @@ export function AdminUsersTab() {
   const [username, setUsername] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [role, setRole] = useState<"user" | "admin">("user");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [previewRows, setPreviewRows] = useState<ExcelPreviewRow[]>([]);
@@ -56,7 +57,7 @@ export function AdminUsersTab() {
     const res = await fetch("/api/admin/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mobile, username, firstName, lastName, adminApproved: true }),
+      body: JSON.stringify({ mobile, username, firstName, lastName, role, adminApproved: true }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -67,7 +68,24 @@ export function AdminUsersTab() {
     setUsername("");
     setFirstName("");
     setLastName("");
+    setRole("user");
     setMsg("کاربر ثبت شد.");
+    await loadUsers();
+  }
+
+  async function toggleRole(u: AdminUser) {
+    setErr("");
+    const nextRole = u.role === "admin" ? "user" : "admin";
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: u.id, role: nextRole }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setErr(data?.error || "خطا در تغییر نقش کاربر");
+      return;
+    }
     await loadUsers();
   }
 
@@ -117,11 +135,18 @@ export function AdminUsersTab() {
       {err && <StatusMessage tone="error">{err}</StatusMessage>}
       {msg && <StatusMessage tone="success">{msg}</StatusMessage>}
 
-      <form onSubmit={handleCreate} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+      <form onSubmit={handleCreate} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
         <TextField label="موبایل" dir="ltr" required value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="09123456789" />
         <TextField label="نام کاربری" dir="ltr" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ali_reza" />
         <TextField label="نام" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
         <TextField label="نام خانوادگی" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+        <label className="flex flex-col gap-1 text-xs">
+          <span>نقش</span>
+          <select value={role} onChange={(e) => setRole(e.target.value as "user" | "admin")} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-sm">
+            <option value="user">کاربر</option>
+            <option value="admin">ادمین</option>
+          </select>
+        </label>
         <button type="submit" className="rounded-lg bg-[var(--primary)] text-[var(--primary-fg)] px-4 py-2 text-sm font-medium">
           ثبت کاربر
         </button>
@@ -183,7 +208,15 @@ export function AdminUsersTab() {
               <tr key={u.id} className="border-b border-[var(--border)] last:border-0">
                 <td className="py-2 px-3">{u.firstName} {u.lastName} ({u.username})</td>
                 <td className="py-2 px-3 text-xs" dir="ltr">{u.mobileE164}</td>
-                <td className="py-2 px-3 text-xs">{u.role}</td>
+                <td className="py-2 px-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => toggleRole(u)}
+                    className={`rounded px-2 py-0.5 text-xs ${u.role === "admin" ? "bg-purple-600/20 text-purple-400" : "border border-[var(--border)]"}`}
+                  >
+                    {u.role === "admin" ? "ادمین" : "کاربر"}
+                  </button>
+                </td>
                 <td className="py-2 px-3">
                   <button type="button" onClick={() => toggleField(u, "adminApproved")} className="rounded border border-[var(--border)] px-2 py-0.5 text-xs">
                     {u.adminApproved ? "تأییدشده" : "تأییدنشده"}

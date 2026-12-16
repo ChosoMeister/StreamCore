@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
 import { privateJson, requireAdmin, requireCsrf } from "@/lib/http";
+import { logSecurityEvent } from "@/lib/audit-log";
 
 export async function GET() {
   const auth = await requireAdmin();
@@ -18,6 +19,7 @@ const createUserSchema = z.object({
   username: z.string().trim().min(3).max(32),
   firstName: z.string().trim().max(64).default(""),
   lastName: z.string().trim().max(64).default(""),
+  role: z.enum(["user", "admin"]).default("user"),
   adminApproved: z.boolean().default(true),
 });
 
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
       username: parsed.data.username,
       firstName: parsed.data.firstName,
       lastName: parsed.data.lastName,
-      role: "user",
+      role: parsed.data.role,
       adminApproved: parsed.data.adminApproved,
       active: true,
       profileCompleted: Boolean(parsed.data.firstName && parsed.data.lastName),
@@ -65,6 +67,7 @@ const patchUserSchema = z.object({
   lastName: z.string().trim().max(64).optional(),
   active: z.boolean().optional(),
   adminApproved: z.boolean().optional(),
+  role: z.enum(["user", "admin"]).optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -77,14 +80,26 @@ export async function PATCH(request: Request) {
   const parsed = patchUserSchema.safeParse(body);
   if (!parsed.success) return privateJson({ error: "Invalid user update" }, 400);
 
+  if (parsed.data.id === auth.user.id && parsed.data.role === "user") {
+    return privateJson({ error: "Cannot remove your own admin role" }, 400);
+  }
+
   const db = getDb();
   const updateValues: Partial<typeof users.$inferInsert> = {};
   if (parsed.data.firstName !== undefined) updateValues.firstName = parsed.data.firstName;
   if (parsed.data.lastName !== undefined) updateValues.lastName = parsed.data.lastName;
   if (parsed.data.active !== undefined) updateValues.active = parsed.data.active;
   if (parsed.data.adminApproved !== undefined) updateValues.adminApproved = parsed.data.adminApproved;
+  if (parsed.data.role !== undefined) updateValues.role = parsed.data.role;
 
   const [updated] = await db.update(users).set(updateValues).where(eq(users.id, parsed.data.id)).returning();
   if (!updated) return privateJson({ error: "User not found" }, 404);
+  if (parsed.data.role !== undefined) {
+    logSecurityEvent("admin.user_role_changed", {
+      actorId: auth.user.id,
+      targetUserId: updated.id,
+      role: updated.role,
+    });
+  }
   return privateJson({ user: updated });
 }
