@@ -17,6 +17,7 @@ services:
       retries: 5
 
   app:
+    image: ${STREAMCORE_IMAGE:-ghcr.io/chosomeister/streamcore:latest}
     build:
       context: .
       dockerfile: Dockerfile
