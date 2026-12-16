@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
-import { filters, learningReport } from "@/modules/reports/learning";
+import { rollupDays } from "@/modules/reports/rollup";
+import { enqueue, processExport } from "@/modules/reports/jobs";
+import { filters, learningReport, reportPage } from "@/modules/reports/learning";
 import { hashSessionToken } from "@/modules/auth/session-token";
 import { recordPresence } from "@/modules/reports/presence";
 import ExcelJS from "exceljs";
 import { setupTestEnv, resetTestDatabase } from "./helpers/test-env";
 import { closeDb, getDb } from "@/db";
-import { grants, sessions, items, media, plays, progress, titles, users } from "@/db/schema";
+import { reportJobs, grants, sessions, items, media, plays, progress, titles, users } from "@/db/schema";
 import {
   buildReportsWorkbook,
 
@@ -102,6 +104,22 @@ describe("Increment 5: Reports & XLSX Export", () => {
     const filter = { titleId: course.id, from: "2026-02-10", to: "2026-02-10" };
     const report = await learningReport(filter);
     expect(report.rows).toHaveLength(2);
+    const page = reportPage(report, 1, 1);
+    expect(page.rows).toEqual([report.rows[1]]);
+    expect(page.summary).toMatchObject({ total: 2, started: 1, waiting: 1, totalActiveMs: 120000 });
+    while (await rollupDays()) { /* catch up historical fixture */ }
+    expect(await learningReport(filter)).toEqual(report);
+    await db.insert(plays).values({ ...ids, startedAt: start, lastAt: start, activeMs: 400 });
+    expect((await learningReport(filter)).rows.find(r => r.userId === u.id)?.totalActiveMs).toBe(120400);
+    await rollupDays();
+    expect((await learningReport(filter)).rows.find(r => r.userId === u.id)?.playCount).toBe(3);
+    const job = await enqueue(u.id, filter);
+    expect(job).toBeTruthy();
+    expect(await enqueue(u.id, filter)).toBeUndefined();
+    expect(await processExport()).toBe(true);
+    const [output] = await db.select().from(reportJobs);
+    expect(output.status).toBe("ready");
+    expect(output.result?.subarray(0, 2).toString()).toBe("PK");
     expect(report.rows.find(r => r.userId === u.id)).toMatchObject({
       lifetimeCoveragePct: 22.5, completed: 1, total: 2, playCount: 2, totalActiveMs: 120000, logins: 1,
     });
@@ -111,9 +129,9 @@ describe("Increment 5: Reports & XLSX Export", () => {
     await db.update(sessions).set({ revokedAt: new Date() });
     expect(await recordPresence("abc")).toBe(false);
     const search = await learningReport({ ...filter, q: "۰۹۱۲۰۰۰۰۰۰۱" });
-    expect(search.rows).toMatchObject([{ userId: u.id, lifetimeCoveragePct: 22.5, playCount: 2 }]);
+    expect(search.rows).toMatchObject([{ userId: u.id, lifetimeCoveragePct: 22.5, playCount: 3 }]);
     const { rows } = await learningReport({ titleId: course.id, ...ids });
-    expect(rows[0]).toMatchObject({ minutes: 1, days: 1, status: "complete", playCount: 3 });
+    expect(rows[0]).toMatchObject({ minutes: 1, days: 1, status: "complete", playCount: 4 });
     expect(rows[0].details[0].pct).toBe(90);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await buildReportsWorkbook(rows) as unknown as ArrayBuffer);

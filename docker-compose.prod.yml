@@ -16,6 +16,24 @@ services:
       timeout: 5s
       retries: 5
 
+  reports:
+    build:
+      context: .
+      target: reports
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ${STREAMCORE_ENV_FILE:-.env}
+    environment:
+      NODE_ENV: production
+      DB_POOL_MAX: 5
+      MEDIA_ROOT: /srv/streamcore/media
+      BRAND_ASSETS_ROOT: /srv/streamcore/assets
+    networks:
+      - internal
+
   app:
     image: ${STREAMCORE_IMAGE:-ghcr.io/chosomeister/streamcore:latest}
     build:

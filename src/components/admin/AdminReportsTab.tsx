@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, ArrowRight, Users, CheckCircle2, PlayCircle, Clock, TrendingUp } from "lucide-react";
+import { ReportDownload } from "./ReportDownload";
+import { ArrowRight, Users, CheckCircle2, PlayCircle, Clock, TrendingUp } from "lucide-react";
 import { Field, TextField } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { StatusMessage } from "@/components/ui/StatusMessage";
-import type { LearningReport } from "@/modules/reports/learning";
+import type { reportPage } from "@/modules/reports/learning";
 
 const labels = { waiting: "شروع نشده", started: "در حال یادگیری", complete: "تکمیل شده", empty: "بدون محتوا" };
 const pageSize = 25;
@@ -44,7 +45,7 @@ function StatusBadge({ status }: { status: keyof typeof labels }) {
 
 export function AdminReportsTab() {
   const [params, setParams] = useState(new URLSearchParams());
-  const [data, setData] = useState<LearningReport>();
+  const [data, setData] = useState<ReturnType<typeof reportPage>>();
   const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
@@ -53,6 +54,8 @@ export function AdminReportsTab() {
   const [attempt, setAttempt] = useState(0);
   const query = new URLSearchParams(params);
   if (person) query.set("userId", person);
+  const exportKey = query.toString();
+  if (!person && page) query.set("page", String(page));
   const key = query.toString();
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
@@ -111,13 +114,8 @@ export function AdminReportsTab() {
   const dates = new Intl.DateTimeFormat("fa", { dateStyle: "short", timeStyle: "short", timeZone: data?.zone });
   const date = (d: Date | null) => d ? dates.format(new Date(d)) : "—";
   const rows = data?.rows ?? [];
-  const countNum = (status: string) => rows.filter(r => r.status === status).length;
-  const avgPct = rows.length > 0
-    ? Math.round((rows.reduce((s, r) => s + r.lifetimeCoveragePct, 0) / rows.length) * 10) / 10
-    : 0;
-  const totalActiveMs = rows.reduce((s, r) => s + r.totalActiveMs, 0);
+  const { total = 0, avgPct = 0, totalActiveMs = 0, page: currentPage = 0 } = data?.summary ?? {};
   const current = rows[0];
-  const pageRows = person ? rows : rows.slice(page * pageSize, (page + 1) * pageSize);
 
   return (
     <div className="min-w-0 space-y-5 text-sm">
@@ -126,14 +124,7 @@ export function AdminReportsTab() {
           <h2 className="text-xl font-bold">داشبورد گزارش و پیشرفت آموزش</h2>
           <p className="text-xs text-[var(--muted)] mt-0.5">پایش پیشرفت، تکمیل دوره‌ها، حضور و خروجی کامل اکسل</p>
         </div>
-        {ready && rows.length > 0 && (
-          <a
-            href={`/api/admin/reports.xlsx?${key}`}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2.5 text-xs font-medium text-[var(--primary-fg)] shadow-sm hover:opacity-95 transition"
-          >
-            <Download size={16} /> خروجی اکسل کامل {person && "(با ریز ویدیوها)"}
-          </a>
-        )}
+        {ready && rows.length > 0 && <ReportDownload key={exportKey} query={exportKey} person={!!person} />}
       </div>
 
       <form
@@ -198,19 +189,19 @@ export function AdminReportsTab() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className={card}>
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>کارکنان</span><Users size={15} /></div>
-                <strong className="mt-2 block text-2xl tabular-nums">{number.format(rows.length)}</strong>
+                <strong className="mt-2 block text-2xl tabular-nums">{number.format(total)}</strong>
               </div>
               <div className={card}>
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>تکمیل شده</span><CheckCircle2 size={15} className="text-[var(--success-fg)]" /></div>
-                <strong className="mt-2 block text-2xl tabular-nums">{number.format(countNum("complete"))}</strong>
+                <strong className="mt-2 block text-2xl tabular-nums">{number.format(data.summary.complete)}</strong>
               </div>
               <div className={card}>
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>در حال یادگیری</span><PlayCircle size={15} className="text-[var(--accent)]" /></div>
-                <strong className="mt-2 block text-2xl tabular-nums">{number.format(countNum("started"))}</strong>
+                <strong className="mt-2 block text-2xl tabular-nums">{number.format(data.summary.started)}</strong>
               </div>
               <div className={card}>
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>شروع نشده</span><Clock size={15} /></div>
-                <strong className="mt-2 block text-2xl tabular-nums">{number.format(countNum("waiting"))}</strong>
+                <strong className="mt-2 block text-2xl tabular-nums">{number.format(data.summary.waiting)}</strong>
               </div>
               <div className={card}>
                 <div className="flex items-center justify-between text-xs text-[var(--muted)]"><span>میانگین پیشرفت</span><TrendingUp size={15} /></div>
@@ -252,7 +243,7 @@ export function AdminReportsTab() {
               <thead><tr>{(presence
                 ? ["کارمند","تعداد ورود","آخرین ورود","حضور تقریبی (دقیقه)","روزهای حضور","آخرین حضور","موبایل"]
                 : ["کارمند","پیشرفت کل","وضعیت","تکمیل از کل قسمت‌ها","تماشای یکتا","مدت محتوا","زمان پخش در بازه","آخرین تماشا","اولین تماشا","آثار دیده‌شده","قسمت‌های دیده‌شده","دفعات پخش","دسترسی مستقیم","موبایل"]).map(h => <th className="text-start" key={h}>{h}</th>)}</tr></thead>
-              <tbody>{pageRows.map(r => <tr key={r.userId} className="border-t border-[var(--border)]">
+              <tbody>{rows.map(r => <tr key={r.userId} className="border-t border-[var(--border)]">
                 <td className="sticky start-0 max-w-44 whitespace-normal bg-[var(--card)]">
                   {person ? r.fullName : <button className="font-medium text-[var(--accent)] hover:underline text-start" onClick={() => setPerson(r.userId)}>{r.fullName}</button>}
                   <div className="text-xs text-[var(--muted)]">{r.username} {!r.enabled && "· تعلیق"}</div>
@@ -272,10 +263,10 @@ export function AdminReportsTab() {
               </tr>)}</tbody>
             </table>
           </div>
-          {!person && rows.length > pageSize && <div className="flex items-center justify-center gap-3">
-            <Button variant="secondary" disabled={!page} onClick={() => setPage(page - 1)}>قبلی</Button>
-            <span className="tabular-nums">{page + 1} از {Math.ceil(rows.length / pageSize)}</span>
-            <Button variant="secondary" disabled={(page + 1) * pageSize >= rows.length} onClick={() => setPage(page + 1)}>بعدی</Button>
+          {!person && total > pageSize && <div className="flex items-center justify-center gap-3">
+            <Button variant="secondary" disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>قبلی</Button>
+            <span className="tabular-nums">{currentPage + 1} از {Math.ceil(total / pageSize)}</span>
+            <Button variant="secondary" disabled={(currentPage + 1) * pageSize >= total} onClick={() => setPage(currentPage + 1)}>بعدی</Button>
           </div>}
           {person && !presence && <div className="overflow-x-auto bg-[var(--card)]" tabIndex={0}>
             <table className="w-full whitespace-nowrap" aria-label="ریز ویدیوها">

@@ -1,4 +1,5 @@
 import {
+  customType,
   pgTable,
   pgEnum,
   uuid,
@@ -242,3 +243,30 @@ export const presence = pgTable("presence", {
   minutes: integer("minutes").notNull().default(1),
   lastMinute: timestamp("last_minute", { withTimezone: true }).notNull(),
 }, t => [uniqueIndex("presence_user_day_idx").on(t.userId, t.day)]);
+
+export const dailyPlays = pgTable("daily_plays", {
+  day: timestamp("day", { withTimezone: true }).notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+  activeMs: bigint("active_ms", { mode: "number" }).notNull(),
+  plays: integer("plays").notNull(),
+  firstAt: timestamp("first_at", { withTimezone: true }).notNull(),
+  lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
+}, t => [uniqueIndex("daily_plays_key").on(t.userId, t.itemId, t.day), index("daily_plays_day").on(t.day)]);
+
+export const rollupState = pgTable("rollup_state", {
+  id: integer("id").primaryKey(),
+  zone: text("zone").notNull(),
+  cutoff: timestamp("cutoff", { withTimezone: true }).notNull(),
+});
+
+const binary = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+export const reportJobs = pgTable("report_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  owner: uuid("owner").notNull().references(() => users.id, { onDelete: "cascade" }),
+  filters: jsonb("filters").notNull(),
+  status: text("status").notNull().default("queued"),
+  created: timestamp("created", { withTimezone: true }).notNull().defaultNow(),
+  claimed: timestamp("claimed", { withTimezone: true }),
+  result: binary("result"),
+}, t => [uniqueIndex("one_pending_export").on(t.owner).where(sql`status IN ('queued','running')`)]);

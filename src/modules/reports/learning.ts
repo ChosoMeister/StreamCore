@@ -95,13 +95,23 @@ async function buildReport(f: Filter) {
       FROM items i JOIN media m ON m.id=i.media_id
       WHERE i.published_at IS NOT NULL AND ($5::uuid IS NULL OR i.title_id=$5)
         AND ($6::uuid IS NULL OR i.id=$6)
+    ), boundary AS (
+      SELECT coalesce((SELECT cutoff FROM rollup_state WHERE id=1 AND zone=$4), '-infinity'::timestamptz) cutoff
+    ), history AS (
+      SELECT user_id,item_id,active_ms,1 AS n,started_at,last_at
+      FROM plays CROSS JOIN bounds CROSS JOIN boundary
+      WHERE active_ms>0 AND started_at>=greatest(lo,cutoff) AND (hi IS NULL OR started_at<hi)
+        AND ($1::uuid[] IS NULL OR user_id=ANY($1))
+      UNION ALL
+      SELECT user_id,item_id,active_ms,plays,first_at,last_at
+      FROM daily_plays CROSS JOIN bounds CROSS JOIN boundary
+      WHERE day<least(hi,cutoff) AND (lo IS NULL OR day>=lo)
+        AND ($1::uuid[] IS NULL OR user_id=ANY($1))
     ), facts AS (
       SELECT user_id, title_id, CASE WHEN $7 THEN item_id END item_key,
-        sum(active_ms) active, count(*) n, count(DISTINCT item_id) watched, 0 completed,
+        sum(active_ms) active, sum(n) n, count(DISTINCT item_id) watched, 0 completed,
         min(started_at) first, max(last_at) last, 0 AS covered, 0 AS position
-      FROM plays JOIN selected ON selected.id=item_id CROSS JOIN bounds
-      WHERE active_ms>0 AND ($1::uuid[] IS NULL OR user_id=ANY($1))
-        AND (lo IS NULL OR started_at>=lo) AND (hi IS NULL OR started_at<hi)
+      FROM history JOIN selected ON selected.id=item_id
       GROUP BY 1,2,3
       UNION ALL
       SELECT user_id, title_id, CASE WHEN $7 THEN item_id END, 0, 0, 0,
@@ -186,3 +196,17 @@ async function buildReport(f: Filter) {
 }
 
 export type LearningReport = Awaited<ReturnType<typeof learningReport>>;
+
+export function reportPage(report: LearningReport, requested: number, size = 25) {
+  const { rows } = report;
+  const total = rows.length;
+  const page = Math.min(requested, Math.max(0, Math.ceil(total / size) - 1));
+  const summary = { page, total, complete: 0, waiting: 0, started: 0, empty: 0, avgPct: 0, totalActiveMs: 0 };
+  for (const row of rows) {
+    summary[row.status]++;
+    summary.avgPct += row.lifetimeCoveragePct;
+    summary.totalActiveMs += row.totalActiveMs;
+  }
+  summary.avgPct = total ? Math.round(summary.avgPct * 10 / total) / 10 : 0;
+  return { ...report, summary, rows: rows.slice(page * size, (page + 1) * size) };
+}
