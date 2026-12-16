@@ -30,6 +30,25 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
   const lastPosRef = useRef(0);
   const activeStartRef = useRef<number | null>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [watermarkText, setWatermarkText] = useState("");
+  const [watermarkCorner, setWatermarkCorner] = useState(0);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const label = d?.user?.username || d?.user?.mobileE164 || "";
+        if (label) setWatermarkText(String(label));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setWatermarkCorner((prev) => (prev + 1 + Math.floor(Math.random() * 3)) % 4);
+    }, 12000);
+    return () => window.clearInterval(id);
+  }, []);
   const [playbackRate, setPlaybackRate] = useState(1);
 
   async function ensurePlaySession(): Promise<string | null> {
@@ -202,9 +221,27 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
           src={`/api/play/${item.id}`}
           aria-label={item.label}
           controls
+          controlsList="nodownload"
+          onContextMenu={(e) => e.preventDefault()}
           playsInline
           className="h-full w-full"
         />
+        {watermarkText && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none select-none absolute z-10 font-mono text-[11px] text-white/20 transition-all duration-700 ${
+              watermarkCorner === 0
+                ? "top-3 left-3"
+                : watermarkCorner === 1
+                  ? "top-3 right-3"
+                  : watermarkCorner === 2
+                    ? "bottom-14 left-3"
+                    : "bottom-14 right-3"
+            }`}
+          >
+            {watermarkText}
+          </div>
+        )}
         {autoplayBlocked && (
           <Button
             onClick={() => videoRef.current?.play().catch(() => {})}

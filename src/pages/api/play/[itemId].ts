@@ -13,6 +13,10 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function handlePlay(request: NextApiRequest, response: NextApiResponse) {
   response.setHeader("Cache-Control", "private, no-store");
+  response.setHeader("Content-Disposition", "inline");
+  if (request.headers["sec-fetch-dest"] === "document") {
+    return void response.status(403).json({ error: "Direct download is not allowed" });
+  }
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.setHeader("Allow", "GET, HEAD");
     return void response.status(405).end();
