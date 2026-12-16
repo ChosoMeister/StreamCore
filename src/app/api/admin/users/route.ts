@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { normalizeIranMobile } from "@/modules/auth/mobile";
@@ -63,6 +63,8 @@ export async function POST(request: Request) {
 
 const patchUserSchema = z.object({
   id: z.string().uuid(),
+  username: z.string().trim().min(3).max(32).optional(),
+  mobile: z.string().min(1).optional(),
   firstName: z.string().trim().max(64).optional(),
   lastName: z.string().trim().max(64).optional(),
   active: z.boolean().optional(),
@@ -86,8 +88,31 @@ export async function PATCH(request: Request) {
 
   const db = getDb();
   const updateValues: Partial<typeof users.$inferInsert> = {};
+  if (parsed.data.mobile !== undefined) {
+    const mobileE164 = normalizeIranMobile(parsed.data.mobile);
+    if (!mobileE164) return privateJson({ error: "Invalid Iranian mobile number" }, 400);
+    const [dupMobile] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.mobileE164, mobileE164), ne(users.id, parsed.data.id)))
+      .limit(1);
+    if (dupMobile) return privateJson({ error: "Mobile already exists" }, 409);
+    updateValues.mobileE164 = mobileE164;
+  }
+  if (parsed.data.username !== undefined) {
+    const [dupUser] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(sql`lower(${users.username}) = lower(${parsed.data.username})`, ne(users.id, parsed.data.id)))
+      .limit(1);
+    if (dupUser) return privateJson({ error: "Username already exists" }, 409);
+    updateValues.username = parsed.data.username;
+  }
   if (parsed.data.firstName !== undefined) updateValues.firstName = parsed.data.firstName;
   if (parsed.data.lastName !== undefined) updateValues.lastName = parsed.data.lastName;
+  if (parsed.data.firstName !== undefined && parsed.data.lastName !== undefined) {
+    updateValues.profileCompleted = Boolean(parsed.data.firstName && parsed.data.lastName);
+  }
   if (parsed.data.active !== undefined) updateValues.active = parsed.data.active;
   if (parsed.data.adminApproved !== undefined) updateValues.adminApproved = parsed.data.adminApproved;
   if (parsed.data.role !== undefined) updateValues.role = parsed.data.role;
@@ -102,4 +127,35 @@ export async function PATCH(request: Request) {
     });
   }
   return privateJson({ user: updated });
+}
+
+const deleteUserSchema = z.object({ id: z.string().uuid() });
+
+export async function DELETE(request: Request) {
+  const csrfError = requireCsrf(request);
+  if (csrfError) return csrfError;
+  const auth = await requireAdmin();
+  if ("response" in auth) return auth.response;
+
+  const urlId = new URL(request.url).searchParams.get("id");
+  const body = await request.json().catch(() => null);
+  const parsed = deleteUserSchema.safeParse({ id: body?.id ?? urlId });
+  if (!parsed.success) return privateJson({ error: "Invalid user id" }, 400);
+
+  if (parsed.data.id === auth.user.id) {
+    return privateJson({ error: "Cannot delete your own account" }, 400);
+  }
+
+  const db = getDb();
+  const [deleted] = await db
+    .delete(users)
+    .where(eq(users.id, parsed.data.id))
+    .returning({ id: users.id, username: users.username });
+  if (!deleted) return privateJson({ error: "User not found" }, 404);
+
+  logSecurityEvent("admin.user_deleted", {
+    actorId: auth.user.id,
+    targetUserId: deleted.id,
+  });
+  return privateJson({ ok: true });
 }

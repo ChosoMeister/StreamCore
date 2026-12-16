@@ -37,6 +37,8 @@ export function AdminUsersTab() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [previewRows, setPreviewRows] = useState<ExcelPreviewRow[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ firstName: "", lastName: "", username: "", mobile: "" });
 
   async function loadUsers() {
     const res = await fetch("/api/admin/users");
@@ -95,6 +97,54 @@ export function AdminUsersTab() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: u.id, [field]: !u[field] }),
     });
+    await loadUsers();
+  }
+
+  function startEdit(u: AdminUser) {
+    setErr("");
+    setMsg("");
+    setEditingId(u.id);
+    setEditForm({
+      firstName: u.firstName,
+      lastName: u.lastName,
+      username: u.username,
+      mobile: u.mobileE164,
+    });
+  }
+
+  async function saveEdit(id: string) {
+    setErr("");
+    setMsg("");
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...editForm }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      setErr(data?.error || "خطا در ویرایش کاربر");
+      return;
+    }
+    setEditingId(null);
+    setMsg("مشخصات کاربر به‌روزرسانی شد.");
+    await loadUsers();
+  }
+
+  async function deleteUser(u: AdminUser) {
+    if (!window.confirm(`حذف کاربر ${u.firstName} ${u.lastName} (${u.username})؟`)) return;
+    setErr("");
+    setMsg("");
+    const res = await fetch("/api/admin/users", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: u.id }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      setErr(data?.error || "خطا در حذف کاربر");
+      return;
+    }
+    setMsg("کاربر حذف شد.");
     await loadUsers();
   }
 
@@ -201,13 +251,30 @@ export function AdminUsersTab() {
               <th className="py-2 px-3 text-start">نقش</th>
               <th className="py-2 px-3 text-start">تأیید مدیر</th>
               <th className="py-2 px-3 text-start">وضعیت</th>
+              <th className="py-2 px-3 text-start">عملیات</th>
             </tr>
           </thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id} className="border-b border-[var(--border)] last:border-0">
-                <td className="py-2 px-3">{u.firstName} {u.lastName} ({u.username})</td>
-                <td className="py-2 px-3 text-xs" dir="ltr">{u.mobileE164}</td>
+                <td className="py-2 px-3">
+                  {editingId === u.id ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      <input value={editForm.firstName} onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))} placeholder="نام" className="w-24 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs" />
+                      <input value={editForm.lastName} onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))} placeholder="نام خانوادگی" className="w-24 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs" />
+                      <input dir="ltr" value={editForm.username} onChange={(e) => setEditForm((f) => ({ ...f, username: e.target.value }))} placeholder="username" className="w-28 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs" />
+                    </div>
+                  ) : (
+                    <>{u.firstName} {u.lastName} ({u.username})</>
+                  )}
+                </td>
+                <td className="py-2 px-3 text-xs" dir="ltr">
+                  {editingId === u.id ? (
+                    <input dir="ltr" value={editForm.mobile} onChange={(e) => setEditForm((f) => ({ ...f, mobile: e.target.value }))} className="w-32 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs" />
+                  ) : (
+                    u.mobileE164
+                  )}
+                </td>
                 <td className="py-2 px-3 text-xs">
                   <button
                     type="button"
@@ -226,6 +293,19 @@ export function AdminUsersTab() {
                   <button type="button" onClick={() => toggleField(u, "active")} className={`rounded px-2 py-0.5 text-xs ${u.active ? "bg-emerald-600/20 text-emerald-500" : "bg-red-600/20 text-red-500"}`}>
                     {u.active ? "فعال" : "معلق"}
                   </button>
+                </td>
+                <td className="py-2 px-3">
+                  {editingId === u.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => saveEdit(u.id)} className="rounded bg-[var(--primary)] text-[var(--primary-fg)] px-2 py-0.5 text-xs">ذخیره</button>
+                      <button type="button" onClick={() => setEditingId(null)} className="rounded border border-[var(--border)] px-2 py-0.5 text-xs">انصراف</button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <button type="button" onClick={() => startEdit(u)} className="rounded border border-[var(--border)] px-2 py-0.5 text-xs">ویرایش</button>
+                      <button type="button" onClick={() => deleteUser(u)} className="rounded bg-red-600/20 text-red-500 px-2 py-0.5 text-xs">حذف</button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}
