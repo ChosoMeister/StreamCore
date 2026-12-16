@@ -37,7 +37,8 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
     fetch("/api/auth/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        const label = d?.user?.username || d?.user?.mobileE164 || "";
+        const fullName = [d?.user?.firstName, d?.user?.lastName].filter(Boolean).join(" ").trim();
+        const label = fullName || d?.user?.username || d?.user?.mobileE164 || "";
         if (label) setWatermarkText(String(label));
       })
       .catch(() => {});
@@ -229,7 +230,8 @@ export function VideoPlayer({ item, locale, hasPrev, hasNext, onPrev, onNext }: 
         {watermarkText && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none select-none absolute z-10 font-mono text-[11px] text-white/20 transition-all duration-700 ${
+            dir="auto"
+            className={`pointer-events-none select-none absolute z-10 text-[11px] text-white/20 transition-all duration-700 ${
               watermarkCorner === 0
                 ? "top-3 left-3"
                 : watermarkCorner === 1
