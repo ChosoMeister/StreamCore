@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { Field, TextField } from "@/components/ui/Field";
 
@@ -89,13 +89,18 @@ export function AdminContentManager() {
       await loadTitles();
     } finally {
       setLoading(false);
+      setScanningId(null);
     }
   }
+
+  const [scanningId, setScanningId] = useState<string | null>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
 
   async function handleScan(mode: "course" | "singles", titleId?: string) {
     setErrorMsg("");
     setStatusMsg("");
     setLoading(true);
+    setScanningId(titleId ?? "singles");
     try {
       const res = await fetch("/api/admin/scan", {
         method: "POST",
@@ -117,9 +122,12 @@ export function AdminContentManager() {
       setSelectedIds(new Set(actionable));
       if (entries.length === 0) {
         setStatusMsg("هیچ فایل MP4 در این مسیر پیدا نشد.");
+      } else {
+        setTimeout(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
       }
     } finally {
       setLoading(false);
+      setScanningId(null);
     }
   }
 
@@ -150,6 +158,7 @@ export function AdminContentManager() {
       await loadTitles();
     } finally {
       setLoading(false);
+      setScanningId(null);
     }
   }
 
@@ -259,6 +268,7 @@ export function AdminContentManager() {
       await loadTitles();
     } finally {
       setLoading(false);
+      setScanningId(null);
     }
   }
 
@@ -364,7 +374,7 @@ export function AdminContentManager() {
                         onClick={() => handleScan("course", t.id)}
                         className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--bg)]"
                       >
-                        اسکن پوشه
+                        {scanningId === t.id ? "در حال اسکن..." : "اسکن پوشه"}
                       </button>
                     )}
                     <button
@@ -502,7 +512,7 @@ export function AdminContentManager() {
 
       {/* پیش‌نمایش اسکن */}
       {scanEntries.length > 0 && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+        <div ref={previewRef} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-base">پیش‌نمایش اسکن ({scanEntries.length} مورد)</h2>
             <button
