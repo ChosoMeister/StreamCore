@@ -116,6 +116,8 @@ export const chapters = pgTable(
       .notNull()
       .references(() => titles.id, { onDelete: "cascade" }),
     sourceFolder: text("source_folder").notNull(),
+    groupLabel: text("group_label"),
+    groupSort: integer("group_sort").notNull().default(0),
     title: text("title").notNull(),
     sort: integer("sort").notNull().default(0),
   },

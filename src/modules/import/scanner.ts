@@ -48,6 +48,8 @@ async function isCanonicalInside(rootReal: string, targetPath: string): Promise<
 export interface ScannedEntry {
   previewId: string;
   relativePath: string;
+  groupLabel?: string | null;
+  groupSort?: number;
   chapterFolder?: string;
   chapterLabel?: string;
   chapterSort?: number;
@@ -97,92 +99,93 @@ export async function scanCourseFolder(titleId: string): Promise<ScanPreviewResu
       if (!(await isCanonicalInside(rootReal, chPath))) continue;
 
       const chParsed = parseNumericPrefix(chDir.name);
-      const fileDirents = await fs.readdir(chPath, { withFileTypes: true });
+      const subDirents = await fs.readdir(chPath, { withFileTypes: true });
+      const videoTasks: Array<{
+        filePath: string;
+        relPath: string;
+        chapterFolder: string;
+        chapterLabel: string;
+        chapterSort: number;
+        groupLabel: string | null;
+        groupSort: number;
+        fileName: string;
+      }> = [];
 
-      for (const f of fileDirents) {
-        if (!f.isFile() || isHiddenOrTemp(f.name) || !f.name.toLowerCase().endsWith(".mp4")) {
-          continue;
-        }
-        const filePath = path.join(chPath, f.name);
-        if (!(await isCanonicalInside(rootReal, filePath))) continue;
-
-        const stat1 = await fs.stat(filePath);
-        if (stat1.size === 0) {
-          entries.push({
-            previewId: `courses/${title.slug}/${chDir.name}/${f.name}`,
-            relativePath: `courses/${title.slug}/${chDir.name}/${f.name}`,
+      for (const sub of subDirents) {
+        if (isHiddenOrTemp(sub.name)) continue;
+        if (sub.isFile() && sub.name.toLowerCase().endsWith(".mp4")) {
+          const filePath = path.join(chPath, sub.name);
+          if (!(await isCanonicalInside(rootReal, filePath))) continue;
+          videoTasks.push({
+            filePath,
+            relPath: `courses/${title.slug}/${chDir.name}/${sub.name}`,
             chapterFolder: chDir.name,
             chapterLabel: chParsed.label,
             chapterSort: chParsed.sort,
-            label: parseNumericPrefix(f.name).label,
-            sort: parseNumericPrefix(f.name).sort,
-            size: 0,
-            mtime: Math.trunc(stat1.mtimeMs),
-            durationMs: 0,
-            category: "unsupported",
-            reason: "Empty file (0 bytes)",
+            groupLabel: null,
+            groupSort: 0,
+            fileName: sub.name,
           });
-          continue;
+        } else if (sub.isDirectory()) {
+          const topicPath = path.join(chPath, sub.name);
+          if (!(await isCanonicalInside(rootReal, topicPath))) continue;
+          const topicParsed = parseNumericPrefix(sub.name);
+          const topicFiles = await fs.readdir(topicPath, { withFileTypes: true });
+          for (const f of topicFiles) {
+            if (!f.isFile() || isHiddenOrTemp(f.name) || !f.name.toLowerCase().endsWith(".mp4")) continue;
+            const filePath = path.join(topicPath, f.name);
+            if (!(await isCanonicalInside(rootReal, filePath))) continue;
+            videoTasks.push({
+              filePath,
+              relPath: `courses/${title.slug}/${chDir.name}/${sub.name}/${f.name}`,
+              chapterFolder: `${chDir.name}/${sub.name}`,
+              chapterLabel: topicParsed.label,
+              chapterSort: topicParsed.sort,
+              groupLabel: chParsed.label,
+              groupSort: chParsed.sort,
+              fileName: f.name,
+            });
+          }
         }
+      }
 
-        const relPath = `courses/${title.slug}/${chDir.name}/${f.name}`;
-        seenPaths.add(relPath);
-        const itemParsed = parseNumericPrefix(f.name);
-        const mtimeMs = Math.trunc(stat1.mtimeMs);
-        const existing = mediaByPath.get(relPath);
-
-        if (existing && existing.size === stat1.size && existing.mtime === mtimeMs && existing.status === "available") {
-          entries.push({
-            previewId: relPath,
-            relativePath: relPath,
-            chapterFolder: chDir.name,
-            chapterLabel: chParsed.label,
-            chapterSort: chParsed.sort,
-            label: itemParsed.label,
-            sort: itemParsed.sort,
-            size: stat1.size,
-            mtime: mtimeMs,
-            durationMs: existing.durationMs,
-            category: "unchanged",
-            mediaId: existing.id,
-          });
-          continue;
+      const CONCURRENCY = 8;
+      for (let i = 0; i < videoTasks.length; i += CONCURRENCY) {
+        const batch = videoTasks.slice(i, i + CONCURRENCY);
+        const batchEntries = await Promise.all(
+          batch.map(async (task): Promise<ScannedEntry | null> => {
+            const stat1 = await fs.stat(task.filePath);
+            const itemParsed = parseNumericPrefix(task.fileName);
+            const base = {
+              previewId: task.relPath,
+              relativePath: task.relPath,
+              groupLabel: task.groupLabel,
+              groupSort: task.groupSort,
+              chapterFolder: task.chapterFolder,
+              chapterLabel: task.chapterLabel,
+              chapterSort: task.chapterSort,
+              label: itemParsed.label,
+              sort: itemParsed.sort,
+            };
+            if (stat1.size === 0) {
+              return { ...base, size: 0, mtime: Math.trunc(stat1.mtimeMs), durationMs: 0, category: "unsupported", reason: "Empty file (0 bytes)" };
+            }
+            const mtimeMs = Math.trunc(stat1.mtimeMs);
+            seenPaths.add(task.relPath);
+            const existing = mediaByPath.get(task.relPath);
+            if (existing && existing.size === stat1.size && existing.mtime === mtimeMs && existing.status === "available") {
+              return { ...base, size: stat1.size, mtime: mtimeMs, durationMs: existing.durationMs, category: "unchanged", mediaId: existing.id };
+            }
+            const probe = await probeMp4File(task.filePath);
+            if (!probe.supported) {
+              return { ...base, size: stat1.size, mtime: mtimeMs, durationMs: probe.durationMs, category: "unsupported", reason: probe.reason, mediaId: existing?.id };
+            }
+            return { ...base, size: stat1.size, mtime: mtimeMs, durationMs: probe.durationMs, category: existing ? "changed" : "new", mediaId: existing?.id };
+          })
+        );
+        for (const e of batchEntries) {
+          if (e) entries.push(e);
         }
-
-        const probe = await probeMp4File(filePath);
-        if (!probe.supported) {
-          entries.push({
-            previewId: relPath,
-            relativePath: relPath,
-            chapterFolder: chDir.name,
-            chapterLabel: chParsed.label,
-            chapterSort: chParsed.sort,
-            label: itemParsed.label,
-            sort: itemParsed.sort,
-            size: stat1.size,
-            mtime: mtimeMs,
-            durationMs: probe.durationMs,
-            category: "unsupported",
-            reason: probe.reason,
-            mediaId: existing?.id,
-          });
-          continue;
-        }
-
-        entries.push({
-          previewId: relPath,
-          relativePath: relPath,
-          chapterFolder: chDir.name,
-          chapterLabel: chParsed.label,
-          chapterSort: chParsed.sort,
-          label: itemParsed.label,
-          sort: itemParsed.sort,
-          size: stat1.size,
-          mtime: mtimeMs,
-          durationMs: probe.durationMs,
-          category: existing ? "changed" : "new",
-          mediaId: existing?.id,
-        });
       }
     }
   }
@@ -366,6 +369,8 @@ export async function commitImport(
               .values({
                 titleId,
                 sourceFolder: entry.chapterFolder,
+                groupLabel: entry.groupLabel ?? null,
+                groupSort: entry.groupSort ?? 0,
                 title: entry.chapterLabel || entry.chapterFolder,
                 sort: entry.chapterSort ?? 0,
               })

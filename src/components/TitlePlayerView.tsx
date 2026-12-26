@@ -15,6 +15,8 @@ interface Chapter {
   id: string;
   title: string;
   sort: number;
+  groupLabel?: string | null;
+  groupSort?: number;
 }
 
 interface TitleDetail {
@@ -52,6 +54,7 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
   const [favoriteFailed, setFavoriteFailed] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set());
   const [openChapters, setOpenChapters] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -224,51 +227,95 @@ export function TitlePlayerView({ locale, kind }: { locale: Locale; kind: "cours
                 <div className="h-full bg-[var(--progress-fill)] transition-[width]" style={{ width: `${data.courseCoveragePct}%` }} />
               </div>
             </div>
-            {data.chapters.map((ch) => {
-              const chItems = data.items.filter((i) => i.chapterId === ch.id);
-              if (chItems.length === 0) return null;
-              const isOpen = openChapters.has(ch.id);
-              const panelId = `chapter-${ch.id}-episodes`;
-              return (
-                <div key={ch.id} className="border-b border-[var(--border)] pb-2 last:border-0">
-                  <Button
-                    variant="secondary"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    onClick={() => toggleChapter(ch.id)}
-                    className="w-full justify-between text-start border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
-                  >
-                    <span dir="auto" className="line-clamp-2">{ch.title}</span>
-                    {isOpen
-                      ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                      : <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
-                  </Button>
-                  <div id={panelId} hidden={!isOpen} className="mt-1 space-y-1">
-                    {chItems.map((ep) => {
-                      const isActive = ep.id === currentItem?.id;
-                      const secs = Math.round(ep.durationMs / 1000);
-                      const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-                      const ss = String(secs % 60).padStart(2, "0");
-                      return (
-                        <Button
-                          key={ep.id}
-                          variant={isActive ? "primary" : "secondary"}
-                          aria-current={isActive ? "true" : undefined}
-                          onClick={() => selectEpisode(ep)}
-                          className={`w-full justify-between px-3 text-start ${isActive ? "" : "border-transparent bg-transparent hover:bg-[var(--bg)]"}`}
-                        >
-                          <span dir="auto" className="line-clamp-2">{ep.label}</span>
-                          <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums">
-                            {secs > 0 && <bdi dir="ltr">{mm}:{ss}</bdi>}
-                            {ep.completed && <><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t.completed}</span></>}
-                          </span>
-                        </Button>
-                      );
-                    })}
+            {(() => {
+              const renderChapter = (ch: Chapter) => {
+                const chItems = data.items.filter((i) => i.chapterId === ch.id);
+                if (chItems.length === 0) return null;
+                const isOpen = openChapters.has(ch.id);
+                const panelId = `chapter-${ch.id}-episodes`;
+                return (
+                  <div key={ch.id} className="border-b border-[var(--border)] pb-2 last:border-0">
+                    <Button
+                      variant="secondary"
+                      aria-expanded={isOpen}
+                      aria-controls={panelId}
+                      onClick={() => toggleChapter(ch.id)}
+                      className="w-full justify-between text-start border-transparent bg-transparent px-2 text-[var(--muted)] hover:text-[var(--fg)]"
+                    >
+                      <span dir="auto" className="line-clamp-2">{ch.title}</span>
+                      {isOpen
+                        ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+                        : <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
+                    </Button>
+                    <div id={panelId} hidden={!isOpen} className="mt-1 space-y-1">
+                      {chItems.map((ep) => {
+                        const isActive = ep.id === currentItem?.id;
+                        const secs = Math.round(ep.durationMs / 1000);
+                        const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+                        const ss = String(secs % 60).padStart(2, "0");
+                        return (
+                          <button
+                            key={ep.id}
+                            type="button"
+                            onClick={() => selectEpisode(ep)}
+                            className={`w-full text-start rounded-lg px-2.5 py-2 text-xs transition flex items-center justify-between gap-2 ${
+                              isActive
+                                ? "bg-[var(--primary)] text-[var(--primary-fg)]"
+                                : "hover:bg-[var(--bg)]"
+                            }`}
+                          >
+                            <span dir="auto" className="line-clamp-2">{ep.label}</span>
+                            <span className="flex items-center gap-1.5 shrink-0 opacity-80">
+                              {ep.completed && <Check aria-hidden="true" className="size-3.5" />}
+                              <span>{mm}:{ss}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              };
+
+              const hasGroups = data.chapters.some((c) => Boolean(c.groupLabel));
+              if (!hasGroups) {
+                return data.chapters.map(renderChapter);
+              }
+
+              const groups = new Map<string, { sort: number; chapters: Chapter[] }>();
+              for (const ch of data.chapters) {
+                const key = ch.groupLabel || "Other";
+                const existing = groups.get(key);
+                if (existing) existing.chapters.push(ch);
+                else groups.set(key, { sort: ch.groupSort ?? 0, chapters: [ch] });
+              }
+              const sortedGroups = Array.from(groups.entries()).sort((a, b) => a[1].sort - b[1].sort);
+
+              return sortedGroups.map(([groupName, group]) => {
+                const isGroupOpen = openGroups.has(groupName) || group.chapters.some((c) => c.id === currentItem?.chapterId);
+                return (
+                  <div key={groupName} className="rounded-xl border border-[var(--border)] bg-[var(--bg)]/40 p-2 space-y-1">
+                    <Button
+                      variant="secondary"
+                      aria-expanded={isGroupOpen}
+                      onClick={() => setOpenGroups((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(groupName)) next.delete(groupName);
+                        else next.add(groupName);
+                        return next;
+                      })}
+                      className="w-full justify-between text-start border-transparent bg-transparent px-2 font-semibold text-[var(--fg)]"
+                    >
+                      <span dir="auto">{groupName}</span>
+                      {isGroupOpen
+                        ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+                        : <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
+                    </Button>
+                    {isGroupOpen && <div className="ps-2 space-y-1">{group.chapters.map(renderChapter)}</div>}
+                  </div>
+                );
+              });
+            })()}
           </aside>
         )}
       </div>
