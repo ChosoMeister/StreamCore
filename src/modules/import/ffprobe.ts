@@ -47,11 +47,11 @@ export async function probeMp4File(filePath: string): Promise<ProbeResult> {
 
     const streams = data.streams ?? [];
     const videoStream = streams.find((s) => s.codec_type === "video");
-    if (!videoStream || videoStream.codec_name !== "h264") {
+    if (!videoStream || !["h264", "hevc"].includes(videoStream.codec_name ?? "")) {
       return {
         supported: false,
         durationMs: Math.round(durationSec * 1000),
-        reason: `Unsupported video codec: ${videoStream?.codec_name ?? "none"} (expected h264)`,
+        reason: `Unsupported video codec: ${videoStream?.codec_name ?? "none"} (expected h264 or hevc)`,
       };
     }
 
